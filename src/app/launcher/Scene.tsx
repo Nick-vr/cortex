@@ -7,10 +7,25 @@ const objects = modules.map((m) => lazy(m.model));
 interface Props {
   motions: ModelProps["motion"][];
   reduced: boolean;
+  ready: boolean;
   onReady: () => void;
   onFail: () => void;
 }
-function Stage({ motions, reduced, onReady, onFail }: Props) {
+function ReadySignal({ onReady }: { onReady: () => void }) {
+  const { invalidate } = useThree();
+  const signaled = useRef(false);
+  useEffect(() => {
+    invalidate();
+  }, [invalidate]);
+  useFrame(() => {
+    if (!signaled.current) {
+      signaled.current = true;
+      onReady();
+    }
+  });
+  return null;
+}
+function Stage({ motions, reduced, onReady, onFail }: Omit<Props, "ready">) {
   const {
     size: { width, height },
     gl,
@@ -23,22 +38,26 @@ function Stage({ motions, reduced, onReady, onFail }: Props) {
     if (++frames.current > 20 && dt > 0.026 && ++slow.current === 20) setDpr(1);
   });
   useEffect(() => {
-    onReady();
     const canvas = gl.domElement;
     canvas.addEventListener("webglcontextlost", onFail);
     return () => canvas.removeEventListener("webglcontextlost", onFail);
-  }, [onReady, onFail, gl]);
-  return objects.map((Model, i) => (
-    <group
-      key={modules[i].id}
-      position={[width * ((i + 0.5) / objects.length - 0.5), height * 0.057, 0]}
-      scale={unit}
-    >
-      <Model motion={motions[i]} reduced={reduced} />
-    </group>
-  ));
+  }, [onFail, gl]);
+  return (
+    <Suspense fallback={null}>
+      {objects.map((Model, i) => (
+        <group
+          key={modules[i].id}
+          position={[width * ((i + 0.5) / objects.length - 0.5), height * 0.057, 0]}
+          scale={unit}
+        >
+          <Model motion={motions[i]} reduced={reduced} />
+        </group>
+      ))}
+      <ReadySignal onReady={onReady} />
+    </Suspense>
+  );
 }
-export default function Scene(props: Props) {
+export default function Scene({ ready, ...props }: Props) {
   const [paused, set] = useState(document.hidden);
   useEffect(() => {
     const update = () => set(document.hidden);
@@ -46,7 +65,7 @@ export default function Scene(props: Props) {
     return () => document.removeEventListener("visibilitychange", update);
   }, []);
   return (
-    <div className="stage">
+    <div className="stage" style={{ opacity: ready ? 1 : 0 }}>
       <Canvas
         orthographic
         camera={{ position: [0, 0, 1200], near: 1, far: 3000, zoom: 1 }}
@@ -54,9 +73,7 @@ export default function Scene(props: Props) {
         frameloop={paused ? "never" : props.reduced ? "demand" : "always"}
         gl={{ antialias: true, alpha: true, powerPreference: "low-power" }}
       >
-        <Suspense fallback={null}>
-          <Stage {...props} />
-        </Suspense>
+        <Stage {...props} />
       </Canvas>
     </div>
   );

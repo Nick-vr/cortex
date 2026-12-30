@@ -69,8 +69,14 @@ test("Crystal sizes, touch targets, module isolation and reduced motion", async 
   await page.getByText("FRAME").click();
   await expect(page.getByLabel("Email")).toBeVisible();
   await expect(page.locator("canvas")).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goBack();
   await expect(page.getByText("FRAME")).toBeVisible();
+  await expect(page.locator(".stage")).toHaveCSS("opacity", "1");
+  await expect(page.locator(".still").first()).toHaveCSS("opacity", "0");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: "test-results/launcher-return.png" });
 });
 test("fallback, browser back, settings and signed-out deep links", async ({ page }) => {
   await noWebgl(page);

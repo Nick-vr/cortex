@@ -1,10 +1,10 @@
-.launch{position:fixed;inset:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);background:#000;isolation:isolate;container-type:size;user-select:none;animation:arrive .44s ease-out}
+.launch{position:fixed;inset:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);background:#000;isolation:isolate;container-type:size;user-select:none;animation:arrive .24s ease-out}
 .launch header{position:absolute;inset:0 0 auto;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:clamp(12px,4.5cqh,48px) clamp(12px,4cqw,65px) 0 clamp(21px,5.9cqw,80px);pointer-events:none}
 .launch h1{font:400 clamp(16px,min(4.4cqw,2.24cqh),24px)/1 Arial,sans-serif;letter-spacing:.18em;transform:scaleX(1.24);transform-origin:left}
 .launch header a{display:grid;place-items:center;width:46px;height:46px;pointer-events:auto}
 .launch header svg{width:clamp(21px,3.5cqw,27px);height:auto}
 .launch nav,.launch .stage{position:absolute;inset:0;display:grid}
-.launch .stage{pointer-events:none}
+.launch .stage{pointer-events:none;transition:opacity .22s ease-out}
 .launch nav a{position:relative;text-align:center;outline-offset:-5px}
 .launch nav a+a:before{content:'';position:absolute;top:11.7%;bottom:11.7%;left:0;width:1px;background:#ffffff29}
 .launch nav span{display:flex;flex-direction:column;align-items:center;gap:clamp(6px,1.2cqh,18px);font-size:clamp(21px,min(6.9cqw,3.6cqh),42px);line-height:1;font-weight:500;letter-spacing:.01em;position:absolute;top:68.1%;width:100%;transform:scaleX(1.1)}
@@ -12,7 +12,7 @@
 .launch span svg{width:.82em;height:.88em;transform:scale(.91,1.24)}
 .launch .still{position:absolute;top:44.3%;left:50%;width:min(35.6cqw,17.74cqh);transform:translate(-50%,-50%);transition:opacity .12s}
 .launch nav a:active .still{transform:translate(-50%,-50%) scale(1.05)}
-@keyframes arrive{from{opacity:0;transform:scale(1.045)}to{opacity:1;transform:none}}
+@keyframes arrive{from{opacity:0}to{opacity:1}}
 @media(max-height:550px){.launch header{padding-top:2px}.launch nav a+a:before{top:17%}}
 .launch nav{z-index:1}.launch .stage *{pointer-events:none!important}
 .launch .rail{position:absolute;inset:0;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity}
