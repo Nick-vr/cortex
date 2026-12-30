@@ -1,0 +1,13 @@
+# Architecture
+
+React starts once in src/main.tsx. The TanStack Router Vite plugin generates routeTree.gen.ts and splits route components. Thin files under routes compose module-owned layouts and pages. Browser history and the Pi's extensionless HTML fallback support deep links. Each module has an error component, loading state and home link to CORTEX.
+
+The app owns the session and registry. Manifests provide lightweight presentation metadata and dynamic imports for 3D objects and replay handlers. App and routes import only module index or manifest files. Modules depend on core and shared. Core can use shared types and framework-independent utilities. Shared stays independent. The architecture command resolves TypeScript imports, re-exports, literal dynamic imports and aliases, rejects forbidden edges and detects cycles.
+
+## Session and offline data
+
+One SDK client uses the account collection cortex_accounts. Only a superuser can create the personal owner. The database enforces a unique owner and private rules. A global hook also guards custom endpoints. The service worker precaches application files, excludes API and admin navigations, and offers an explicit update restart. Private data lives in IndexedDB under the account ID with module-prefixed query and mutation keys. The SDK keeps the token locally. Use a trusted device with a screen lock. Signing out hides cached content but retains unsynced writes. Local browser storage is not encrypted by this app.
+
+A Web Lock prevents two tabs from writing competing snapshots. The startup sequence reads the saved state, imports registered handlers for all queued modules, hydrates and then subscribes to changes. Pending and in-flight writes survive a restart and are serialized. A private ping decides reachability at launch, on network recovery, on foregrounding and periodically. Reopen or keep the PWA running for replay. Offline use requires prior sign-in and cached data. A rejected or expired session requires reauthentication.
+
+FRAME keeps WatchDeck's four personal collections and server-only TMDB cache. Episode and media identities follow the source unique indexes. Movie viewings use stable per-action IDs to distinguish retries from intentional rewatches. FLUX uses a single flux_expenses record per schedule with ordered terms in integer cents. Each revision applies up to the next effective date, exclusive. Monthly anchors clamp independently, weekly steps use UTC calendar days, and year estimates use 52 weeks. End dates are inclusive. Editing replaces later scheduled changes after confirmation. Archive preserves earlier history. Deleting the schedule removes its history after confirmation. Concurrent edits from different devices use the last write accepted by the server.

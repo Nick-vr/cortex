@@ -1,0 +1,15 @@
+{
+  "files": {
+    "includes": [
+      "src/**",
+      "scripts/**",
+      "e2e/**",
+      "*.ts",
+      "package.json",
+      "!src/routeTree.gen.ts",
+      "!**/*.css"
+    ]
+  },
+  "formatter": { "enabled": true, "indentStyle": "space", "lineWidth": 100 },
+  "linter": { "enabled": true, "rules": { "preset": "recommended" } }
+}

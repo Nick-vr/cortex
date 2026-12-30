@@ -1,0 +1,49 @@
+.flux{--tone:#ffb155;--muted:#a19f9a;--hair:#262522;--surface:#141311;font-size:15px;line-height:1.45;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ledger{max-width:620px;margin:auto;min-height:100dvh;padding:calc(18px + var(--safe-top)) max(20px,var(--safe-right)) calc(30px + var(--safe-bottom)) max(20px,var(--safe-left))}
+.flux .line,.flux nav,.flux header a,.flux button,.flux nav a{display:flex;align-items:center;justify-content:center;gap:12px;min-height:44px}
+.flux .line{justify-content:space-between}
+.flux button,.flux a{min-width:44px;transition:opacity .2s}
+.flux button:active,.flux a:active{opacity:.6}
+.flux header a{font-size:18px;font-weight:600;letter-spacing:.19em}
+.flux .add{border-radius:50%;background:var(--tone);color:#110b07}
+.flux .month{font-size:19px;font-weight:600;margin:26px 0 15px}
+.flux nav{border-bottom:1px solid var(--hair);gap:0;margin-bottom:22px}
+.flux nav a{flex:1;font-size:14px;color:var(--muted);font-weight:600;border-bottom:2px solid transparent}
+.flux nav a[aria-current=page]{color:var(--tone);border-color:currentColor}
+.flux p,.flux small,.flux label,.totals{color:var(--muted);font-size:14px}
+.flux .totals{margin:28px 0;animation:open-ledger .32s ease-out}
+.flux h1{font-size:clamp(28px,10.5vw,52px);font-weight:550;letter-spacing:-.05em;color:white;margin:1px 0 20px}
+.flux .pair,.flux .filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.flux strong{display:block;color:white;font-size:18px;margin-top:3px;font-weight:550}
+.flux .pair div:first-child strong{color:var(--tone)}
+.flux input,.flux select{display:block;width:100%;min-width:0;background:var(--surface);border:1px solid var(--hair);border-radius:10px;font-size:16px;min-height:46px;padding:8px 11px;color:#faf8f4}
+.flux .filters{margin:12px 0;gap:8px}
+.flux .filters select{font-size:14px}
+.flux [aria-expanded=true],.flux [aria-pressed=true],.flux .empty button{color:var(--tone)}
+.flux .entry{width:100%;border-bottom:1px solid var(--hair);padding:17px 0;text-align:left;gap:14px}
+.flux .entry span{flex:1;font-weight:550}
+.flux .entry time{color:var(--tone);font-size:14px}
+.flux small{display:block;font-size:12px;font-weight:450;margin-top:4px}
+.flux b{font-weight:600;text-align:right}
+.flux .empty{text-align:center;padding:56px 0}
+.flux .empty button{margin:8px auto}
+.flux-shade{position:fixed;inset:0;background:#000b;z-index:5}
+.flux.editor{position:fixed;bottom:0;left:50%;transform:translateX(-50%);background:#0b0b0a;z-index:10;border-radius:20px 20px 0 0;padding:16px max(21px,var(--safe-left)) calc(20px + var(--safe-bottom));width:min(100%,520px);overflow:auto;max-height:calc(98dvh - var(--safe-top));border:1px solid var(--hair)}
+.flux h2{font-size:20px;letter-spacing:-.02em;font-weight:600}
+.flux form{display:grid;gap:15px;margin-top:18px}
+.flux label{min-width:0}
+.flux label input,.flux label select{margin-top:5px}
+.flux input[type=date]{padding:6px;font-size:14px;appearance:none}
+.flux .danger,.flux [role=alert]{color:#ff8268}
+.report{animation:open-ledger .24s ease-out}
+.report h2{margin:30px 0 10px}
+.report .donut{height:210px}
+.report .entry i{width:11px;height:11px;border-radius:3px}
+.report .bar{display:grid;width:100%;grid-template-columns:40px 1fr minmax(100px,auto);font-size:14px;text-align:right}
+.report .bar span{text-align:left}
+.report .bar i{display:block;height:10px;background:var(--tone);transform-origin:left;animation:grow-bar .4s ease-out}
+@keyframes open-ledger{from{opacity:0;transform:translateY(4px)}}
+@keyframes grow-bar{from{transform:scaleX(0)}}
+.flux .payment-line{display:flex;align-items:center;border-bottom:1px solid var(--hair);gap:4px}
+.flux .payment-line .entry{border:0;gap:10px}
+.flux .payment-line [aria-pressed=false]{color:var(--muted)}

@@ -1,0 +1,24 @@
+[Unit]
+Description=CORTEX PocketBase
+After=network-online.target tailscaled.service
+Wants=network-online.target
+ConditionPathExists=/opt/cortex-pocketbase/current/pb_public/index.html
+
+[Service]
+Type=simple
+User=cortex-pocketbase
+Group=cortex-pocketbase
+WorkingDirectory=/opt/cortex-pocketbase/current
+EnvironmentFile=/etc/cortex-pocketbase.env
+ExecStart=/opt/cortex-pocketbase/pocketbase serve --http=127.0.0.1:8093 --dir=/var/lib/cortex-pocketbase --publicDir=pb_public --hooksDir=pb_hooks --migrationsDir=pb_migrations --hooksWatch=false --automigrate=false --indexFallback=false --origins=https://${CORTEX_HOST}:8093
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/cortex-pocketbase
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

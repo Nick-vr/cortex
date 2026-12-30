@@ -1,0 +1,14 @@
+@import 'tailwindcss' source(none);
+@source './';
+@source '../shared';
+@source '../core';
+:root{color-scheme:dark;--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);--safe-left:env(safe-area-inset-left,0px);--safe-right:env(safe-area-inset-right,0px);background:#000;color:#f5f6f7;font-family:'Manrope Variable',sans-serif;-webkit-tap-highlight-color:transparent}
+button,a {touch-action:manipulation;cursor:pointer}
+:focus-visible {outline:2px solid currentColor;outline-offset:3px}
+.center{min-height:100dvh;display:grid;place-content:center;gap:20px;text-align:center}
+.center a{text-decoration:underline}
+.update{position:fixed;z-index:90;top:calc(12px + var(--safe-top));left:50%;transform:translateX(-50%);background:#242526;padding:10px 16px;border-radius:12px;width:max-content;max-width:95%;font-size:14px}
+.update button{padding:10px}
+.action{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 18px;font-size:15px;font-weight:700;color:black;background:var(--tone,#fff);border-radius:12px}
+button:disabled{opacity:.5;cursor:default}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
