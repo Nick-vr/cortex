@@ -56,7 +56,7 @@ umask 077
 install -d -m 0700 "$backup"
 if [[ -L $base/current ]]; then readlink -f "$base/current" > "$backup/previous-release"; fi
 systemctl stop "$unit"
-listeners=$(ss -H -ltn 'sport = :8093')
+listeners=$(ss -H -ltn '( src 127.0.0.1 or src 0.0.0.0 or src [::1] or src [::] ) and sport = :8093')
 [[ -z $listeners ]] || { echo "TCP 8093 conflict. Service stopped." >&2; exit 1; }
 tar -C /var/lib -cf "$backup/data.tar" cortex-pocketbase
 tar -C /var/lib -df "$backup/data.tar"
