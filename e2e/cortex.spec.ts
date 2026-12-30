@@ -9,6 +9,8 @@ test.beforeEach(async ({ page, context }) => {
   });
   await context.route("**/*", (route) => {
     const url = new URL(route.request().url());
+    if (url.origin === "http://127.0.0.1:4179" && url.pathname === "/api/cortex/passkey/status")
+      return route.fulfill({ json: { available: false } });
     if (
       !["http://127.0.0.1:4179", "http://127.0.0.1:5188"].includes(url.origin) ||
       url.pathname.startsWith("/api/")
@@ -106,6 +108,8 @@ async function signIn(page: Page, path: string) {
           },
         },
       });
+    if (p === "/api/cortex/passkey/status") return route.fulfill({ json: { available: true } });
+    if (p === "/api/cortex/passkey/list") return route.fulfill({ json: { items: [] } });
     if (req.headers().authorization !== token) return route.fulfill({ status: 401, json: {} });
     if (p === "/api/cortex/ping") return route.fulfill({ json: { ok: true } });
     if (p === "/api/tmdb/tv/456")
@@ -175,6 +179,7 @@ async function signIn(page: Page, path: string) {
     });
   });
   await page.goto(path);
+  await expect(page.getByRole("button", { name: "Unlock with fingerprint" })).toBeVisible();
   await page.getByLabel("Email").fill("owner@example.com");
   await page.getByLabel("Password").fill("browser-fixture");
   await page.getByRole("button", { name: "Sign in" }).click();

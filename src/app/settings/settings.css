@@ -1,6 +1,12 @@
-.account{margin:auto;max-width:480px;padding:calc(30px + var(--safe-top)) 26px;display:grid;gap:26px}
+.account{margin:auto;max-width:480px;padding:calc(30px + var(--safe-top)) 26px calc(36px + var(--safe-bottom));display:grid;gap:26px}
 .account a{display:flex;align-items:center;gap:12px;min-height:44px;font-size:13px;letter-spacing:.2em}
 .account h1{font-size:32px;margin-top:8vh;font-weight:600}
-.account form{display:grid;gap:22px}
+.account h2{font-size:16px;font-weight:600;color:#f5f6f7}
+.account form,.account .passkeys{display:grid;gap:22px}
+.account .passkeys{gap:14px;padding-top:10px;border-top:1px solid #222326}
+.account .passkeys ul{display:grid;gap:10px}
+.account .passkeys li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;background:#121314;border:1px solid #26282c;border-radius:10px;font-size:14px}
+.account .passkeys li span{display:flex;align-items:center;gap:10px}
+.account .passkeys li button{min-width:44px;min-height:44px;display:grid;place-items:center;color:#babcc0}
 .account label,.account p{font-size:14px;color:#babcc0}
 .account input{display:block;width:100%;margin-top:8px;font-size:16px;padding:12px;background:#121314;border:1px solid #333;border-radius:10px;color:white}
