@@ -28,7 +28,7 @@ export function ActionPill({
         "press flex min-h-11 items-center justify-center gap-1.5 rounded-full text-[13px] font-semibold transition-colors duration-150",
         iconOnly ? "w-[44px] shrink-0 px-0" : "px-4",
         active
-          ? "bg-accent text-white shadow-[0_6px_18px_-8px_rgba(44,158,181,0.9)]"
+          ? "bg-accent text-white shadow-[0_6px_18px_-8px_rgba(118,87,255,0.9)]"
           : "bg-card text-ink-dim ring-1 ring-line",
         className,
       )}

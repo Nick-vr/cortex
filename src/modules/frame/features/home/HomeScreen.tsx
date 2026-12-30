@@ -28,10 +28,16 @@ export function HomeScreen() {
   return (
     <RootScreen>
       <header className="flex items-center justify-between px-4 pb-1 pt-3">
-        <Link to="/" aria-label="Back to CORTEX" className="flex items-center gap-3 h-11">
-          <ArrowLeft size={20} />
-          <h1 className="text-[18px] tracking-[.19em] font-semibold">FRAME</h1>
-        </Link>
+        <div className="flex items-center gap-2.5">
+          <Link
+            to="/"
+            aria-label="Back to CORTEX"
+            className="press flex h-10 w-10 items-center justify-center rounded-full bg-card ring-1 ring-line"
+          >
+            <ArrowLeft size={18} className="text-ink-dim" />
+          </Link>
+          <h1 className="text-[22px] font-bold tracking-[-0.02em] text-ink">FRAME</h1>
+        </div>
         <div className="flex items-center gap-1">
           <Link
             to="/frame/search"

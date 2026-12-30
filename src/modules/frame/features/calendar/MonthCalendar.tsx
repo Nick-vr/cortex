@@ -125,7 +125,7 @@ export function MonthCalendar({
                   className={cn(
                     "press relative mx-auto flex h-10 w-full max-w-10 flex-col items-center justify-center rounded-[13px] text-[12px] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-20",
                     active
-                      ? "bg-accent text-white shadow-[0_6px_18px_-8px_rgba(44,158,181,0.9)]"
+                      ? "bg-accent text-white shadow-[0_6px_18px_-8px_rgba(118,87,255,0.9)]"
                       : today
                         ? "bg-accent-soft text-accent-hi ring-1 ring-[color:var(--color-accent-line)]"
                         : inMonth

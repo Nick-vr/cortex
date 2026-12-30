@@ -305,14 +305,14 @@ test("FRAME tracks a season deep link and preserves episode progress on refresh"
 }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   const { episodes } = await signIn(page, "/frame/show/456?season=2");
-  await expect(page.getByText("Chapter 2")).toBeVisible();
+  await expect(page.locator("p", { hasText: "Chapter 2" })).toBeVisible();
   await noOverflow(page);
   await page.getByRole("button", { name: "Mark as watched", exact: true }).click();
   await expect.poll(() => episodes.size).toBe(1);
   await expect(page.getByText("1/2 watched")).toBeVisible();
   await page.getByRole("tab", { name: "Season 1" }).click();
   await page.reload();
-  await expect(page.getByText("Chapter 1")).toBeVisible();
+  await expect(page.locator("p", { hasText: "Chapter 1" })).toBeVisible();
   await expect(page.getByText("1/2 watched")).toBeVisible();
   await page.screenshot({ path: "test-results/episodes.png", animations: "disabled" });
 });

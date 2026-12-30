@@ -29,10 +29,12 @@ export function FrameLayout() {
     pathname.startsWith("/frame/movie/");
 
   return (
-    <div className="mx-auto min-h-dvh max-w-[660px] bg-base">
-      <Outlet />
-      <OfflineBanner hasBottomTabs={showTabs} />
-      {showTabs && <BottomNavigation />}
+    <div className="frame-shell min-h-dvh w-full bg-base text-ink">
+      <div className="mx-auto min-h-dvh max-w-[520px] bg-base">
+        <Outlet />
+        <OfflineBanner hasBottomTabs={showTabs} />
+        {showTabs && <BottomNavigation />}
+      </div>
     </div>
   );
 }

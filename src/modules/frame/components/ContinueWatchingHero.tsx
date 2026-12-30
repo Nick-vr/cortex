@@ -63,7 +63,7 @@ export function ContinueWatchingHero({
             </p>
           </div>
 
-          <span className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2.5 text-[12px] font-bold uppercase tracking-wide text-white shadow-[0_6px_20px_-6px_rgba(44,158,181,0.9)]">
+          <span className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2.5 text-[12px] font-bold uppercase tracking-wide text-white shadow-[0_6px_20px_-6px_rgba(118,87,255,0.9)]">
             Next
             <Play size={13} className="fill-white" />
           </span>

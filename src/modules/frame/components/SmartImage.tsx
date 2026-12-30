@@ -58,7 +58,7 @@ export function SmartImage({
       ) : (
         <div className="flex h-full w-full items-center justify-center bg-card-hi text-ink-mute">
           <span className="px-2 text-center text-[10px] leading-tight opacity-70">
-            {src ? alt.slice(0, 24) : null}
+            {alt.slice(0, 24)}
           </span>
         </div>
       )}

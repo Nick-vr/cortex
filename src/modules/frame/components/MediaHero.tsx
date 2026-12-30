@@ -26,38 +26,28 @@ export function MediaHero({
 }) {
   return (
     <header className="relative">
-      {backdropPath && (
-        <div className="relative">
-          <SmartImage
-            src={backdropUrl(backdropPath, "w780")}
-            alt={title}
-            rounded="rounded-none"
-            eager
-            className="detail-hero-art aspect-[16/10] w-full"
-            imgClassName="object-center"
-          />
-          <div className="scrim-bottom absolute inset-0" />
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/55 to-transparent" />
-        </div>
-      )}
+      <div className="relative">
+        <SmartImage
+          src={backdropUrl(backdropPath, "w780")}
+          alt={title}
+          rounded="rounded-none"
+          eager
+          className="detail-hero-art aspect-[16/10] w-full"
+          imgClassName="object-center"
+        />
+        <div className="scrim-bottom absolute inset-0" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/55 to-transparent" />
+      </div>
 
-      <div
-        className={
-          backdropPath
-            ? "-mt-16 flex gap-4 px-screen"
-            : "flex items-center gap-4 px-screen pt-[calc(4.5rem+var(--safe-top))]"
-        }
-      >
-        {posterPath && (
-          <SmartImage
-            src={posterUrl(posterPath, "w342")}
-            alt={title}
-            eager
-            className="h-[156px] w-[104px] shrink-0 shadow-[var(--shadow-card)] ring-1 ring-white/10"
-          />
-        )}
+      <div className="-mt-16 flex gap-4 px-screen">
+        <SmartImage
+          src={posterUrl(posterPath, "w342")}
+          alt={title}
+          eager
+          className="h-[156px] w-[104px] shrink-0 shadow-[var(--shadow-card)] ring-1 ring-white/10"
+        />
 
-        <div className={backdropPath ? "min-w-0 flex-1 pt-16" : "min-w-0 flex-1"}>
+        <div className="min-w-0 flex-1 pt-16">
           <h1 className="text-[22px] font-bold leading-[1.15] tracking-[-0.02em] text-ink">
             {title}
           </h1>
