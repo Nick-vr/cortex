@@ -28,7 +28,7 @@ CORTEX has exactly one PocketBase instance, production on Nick’s Raspberry Pi 
 
 One Git repository, root package.json, pnpm lockfile, application entry, build, deployment workflow, PWA manifest and service worker. Use a modular monolith with route-based lazy loading. No separate module packages, workspaces, microfrontends, iframes or independent deployments.
 
-Use React, strict TypeScript, Vite, TanStack Router, Query and Form, Zod, Tailwind CSS v4, customized shadcn/ui primitives, Lucide, PocketBase JS SDK, IndexedDB, vite-plugin-pwa, Three.js, React Three Fiber, Drei and GSAP as needed. Use Biome, Vitest and Playwright. Keep compatible installed versions and verify version-specific APIs.
+Use React, strict TypeScript, Vite, TanStack Router, Query and Form, Zod, Tailwind CSS v4, customized shadcn/ui primitives, Lucide, PocketBase JS SDK, IndexedDB, vite-plugin-pwa, Three.js, React Three Fiber and GSAP as needed. Use Biome, Vitest and Playwright. Keep compatible installed versions and verify version-specific APIs.
 
 ```text
 src/
@@ -50,16 +50,16 @@ AGENTS.md
 
 - Each module owns its pages, layout, navigation, components, features, business rules, queries, mutations, API services, schemas, types, assets, styles and tests. Create directories as needed.
 - Modules may depend on core and shared. No imports between modules or from modules into app or routes. Shared must not import core or modules. Core may use neutral shared utilities. Shell and routes consume module public entry points only. Enforce boundaries and detect cycles in CI.
-- Register typed metadata for id, name, route, order, enabled state, accent, launcher presentation and lazy 3D component. Keep heavy imports out of the registry. Adding a third module requires no edits to FRAME or FLUX. Provide a layout for additional modules without shrinking existing targets to unusable widths.
+- Register typed metadata for id, name, route, order, enabled state, accent and launcher poster URL. Keep heavy imports out of the registry. Adding a third module requires no edits to FRAME or FLUX. Provide a layout for additional modules without shrinking existing targets to unusable widths.
 - Each module gets its own error boundary and loading state. Support deep links, refresh, browser and Android back, and a clear return to CORTEX. Keep launcher UI off module pages.
 
-## Crystal launcher
+## Illustrated launcher
 
-Use the approved Crystal image when available. Render an OLED-black screen with a small widely spaced CORTEX wordmark at top left and a working settings control at top right. Below it, two equal full-height tappable columns, a subtle vertical divider, abundant negative space and aligned upward arrows above the names. Respect mobile safe areas. Leave system chrome to the device.
+Follow the approved retro illustration reference. Set the cream double-stripe CORTEX wordmark and settings gear on black above two full-bleed prints. Stack them with diagonal cuts and a thin cream divider on phones. Place them side by side in landscape. Leave system chrome to the device and respect safe areas.
 
-FRAME has four upright thin bevelled glass panels with dark cyan edges. FLUX has four suspended amber glass discs at subtly different angles. Render real procedural 3D geometry with controlled studio reflections. Use one shared WebGL canvas where feasible and accessible DOM links over the full tap areas. Keep labels readable and navigation usable before WebGL loads.
+Use original cinema artwork for FRAME and euro-themed artwork for FLUX. The shared visual language uses dark ink, petrol blue, sunset orange, cream paper and screen-print texture. Keep condensed italic app names and right arrows separate from the images.
 
-Float subtly at rest. On selection, separate the panels or align and spread the discs, then move into the selected app. Reverse on return. Aim for 350–600 ms without blocking navigation. Support reduced motion, keyboard input, touch and a polished non-WebGL fallback. Cap pixel density, adapt quality, pause hidden scenes and free GPU resources on exit. Target smooth 60 fps on capable phones.
+Make the whole panel an accessible link. Preserve keyboard, touch and browser back navigation, brief transitions and reduced motion. Precache local fonts and illustrations for offline use. The launcher must work without WebGL.
 
 Avoid filler copy, dashboard widgets, badges, fake statuses, decorative controls, gratuitous glow and default component-library styling.
 
@@ -99,7 +99,7 @@ Keep README.md, AGENTS.md and concise docs for architecture, module creation, de
 
 0. Audit current work, existing WatchDeck sources and local startup behavior.
 1. Establish the shell, architecture checks, registry, routes and PWA foundation.
-2. Finish the Crystal launcher, settings and navigation to minimal module entry pages.
+2. Finish the illustrated launcher, settings and navigation to minimal module entry pages.
 3. Integrate FRAME and preserve WatchDeck behavior.
 4. Implement FLUX and its analytics.
 5. Verify shared authentication, offline behavior and backend integration.

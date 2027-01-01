@@ -34,16 +34,27 @@ async function noWebgl(page: Page) {
 async function noOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 }
-test("Crystal sizes, touch targets, module isolation and reduced motion", async ({ page }) => {
+async function postersReady(page: Page) {
+  const covers = page.locator(".launch nav img");
+  await expect(covers).toHaveCount(2);
+  await covers.evaluateAll(async (images) => {
+    await Promise.all(images.map((img) => (img as HTMLImageElement).decode()));
+    await document.fonts.ready;
+  });
+  await expect(page.locator(".launch")).toHaveCSS("opacity", "1");
+  await expect(page.locator("canvas")).toHaveCount(0);
+}
+test("Illustrated launcher sizes, touch targets, module isolation and reduced motion", async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const chunks: string[] = [];
   page.on("request", (req) => {
     if (req.resourceType() === "script") chunks.push(req.url());
   });
   await page.goto("/");
-  await expect(page.locator("canvas")).toBeVisible();
-  await expect(page.locator(".still").first()).toHaveCSS("opacity", "0");
-  expect(chunks.some((url) => /\/(frame|flux)-/.test(url))).toBe(false);
+  await postersReady(page);
+  expect(chunks.some((url) => /\/(frame|flux|Donut)-/.test(url))).toBe(false);
   for (const [width, height] of [
     [360, 800],
     [390, 844],
@@ -55,8 +66,12 @@ test("Crystal sizes, touch targets, module isolation and reduced motion", async 
     await noOverflow(page);
     for (const name of ["FRAME", "FLUX"]) {
       const box = await page.getByRole("link", { name }).boundingBox();
-      expect(box?.width).toBe(width / 2);
-      expect(box?.height).toBe(height);
+      expect(box?.width).toBeGreaterThanOrEqual(width >= height ? width / 2 : width);
+      expect(box?.height).toBeGreaterThan(height * (width >= height ? 0.8 : 0.4));
+      expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(height + 1);
+      const caption = await page.getByText(name, { exact: true }).boundingBox();
+      expect(caption?.x).toBeGreaterThan(0);
+      expect((caption?.x ?? 0) + (caption?.width ?? 0)).toBeLessThan(width);
     }
     await page.evaluate(
       () =>
@@ -72,16 +87,17 @@ test("Crystal sizes, touch targets, module isolation and reduced motion", async 
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goBack();
   await expect(page.getByText("FRAME")).toBeVisible();
-  await expect(page.locator(".stage")).toHaveCSS("opacity", "1");
-  await expect(page.locator(".still").first()).toHaveCSS("opacity", "0");
+  await postersReady(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.waitForTimeout(500);
+  await page.mouse.move(0, 0);
   await page.screenshot({ path: "test-results/launcher-return.png" });
 });
-test("fallback, browser back, settings and signed-out deep links", async ({ page }) => {
+test("launcher without WebGL, browser back, settings and signed-out deep links", async ({
+  page,
+}) => {
   await noWebgl(page);
   await page.goto("/");
-  await expect(page.locator(".still svg")).toHaveCount(2);
+  await postersReady(page);
   await expect(page.locator("canvas")).toHaveCount(0);
   await page.screenshot({ path: "test-results/fallback.png", animations: "disabled" });
   await page.getByText("FLUX").click();
@@ -89,6 +105,8 @@ test("fallback, browser back, settings and signed-out deep links", async ({ page
   await page.goBack();
   await page.getByLabel("Settings").click();
   await expect(page).toHaveURL(/settings$/);
+  await expect(page.getByLabel("Email")).toBeVisible();
+  await page.screenshot({ path: "test-results/account.png", animations: "disabled" });
   await page.goto("/frame/show/456?season=2");
   await expect(page.getByLabel("Email")).toBeVisible();
 });
@@ -268,6 +286,7 @@ test("installable shell, offline restart, both modules replay from launcher", as
   await expect(page.getByRole("status")).toContainText("3 changes");
   await page.goto("/");
   await expect(page.getByText("FLUX")).toBeVisible();
+  await postersReady(page);
   expect(writes.length).toBe(0);
   await context.setOffline(false);
   await expect.poll(() => expenses.size).toBe(1);

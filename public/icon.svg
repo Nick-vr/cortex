@@ -1,1 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><rect width="512" height="512" fill="black"/><g stroke="white" fill="none" stroke-width="16"><path d="M383 186 256 112 129 186V326L256 400 383 326"/><path d="M338 211 256 164 174 211V301L256 348 338 301"/><path d="M296 237 256 214 216 237V275L256 298 296 275"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#000"/>
+  <path fill="#ffeac1" d="M72 336 196 176H307L183 336ZM205 336 329 176H440L316 336Z"/>
+</svg>

@@ -1,6 +1,10 @@
-.account{margin:auto;max-width:480px;padding:calc(30px + var(--safe-top)) 26px calc(36px + var(--safe-bottom));display:grid;gap:26px}
-.account a{display:flex;align-items:center;gap:12px;min-height:44px;font-size:13px;letter-spacing:.2em}
-.account h1{font-size:32px;margin-top:8vh;font-weight:600}
+.account{--tone:#ffeac1;margin:auto;max-width:480px;padding:calc(30px + var(--safe-top)) 26px calc(36px + var(--safe-bottom));display:grid;gap:26px}
+.account a{display:flex;align-items:center;gap:12px;min-height:44px;color:var(--tone);width:fit-content}
+.account a svg:last-child{width:152px}
+.account h1{color:var(--tone);text-transform:uppercase;font:400 clamp(36px,11vw,52px)/1.15 "Anton",Impact,sans-serif;transform:skewX(-14deg);margin:clamp(8px,6vh,60px) 0 4px 6px;width:fit-content}
+.account .action{border-radius:4px}
+.account :focus-visible{outline-color:var(--tone)}
+.account p{overflow-wrap:anywhere}
 .account h2{font-size:16px;font-weight:600;color:#f5f6f7}
 .account form,.account .passkeys{display:grid;gap:22px}
 .account .passkeys{gap:14px;padding-top:10px;border-top:1px solid #222326}

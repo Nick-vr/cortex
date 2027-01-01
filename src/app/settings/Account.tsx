@@ -14,6 +14,8 @@ import {
 import { flush } from "@/core/offline/restore";
 import { backendId, connected, pb } from "@/core/pocketbase/client";
 import { Button } from "@/shared/ui/button";
+import { Wordmark } from "../Wordmark";
+import "@fontsource/anton/latin-400.css";
 import "./settings.css";
 
 export function Account() {
@@ -91,8 +93,8 @@ export function Account() {
 
   return (
     <main className="account">
-      <Link to="/">
-        <ArrowLeft size={18} /> CORTEX
+      <Link to="/" aria-label="Back to CORTEX">
+        <ArrowLeft size={20} /> <Wordmark />
       </Link>
       {connected && import.meta.env.DEV && (
         <p>

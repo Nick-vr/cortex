@@ -1,12 +1,11 @@
 import type { ModuleManifest } from "@/shared/types/module";
-import { Still } from "./assets/Still";
+import poster from "./assets/cinema.webp";
 export const frame = {
   id: "frame",
   name: "FRAME",
   base: "/frame",
   accent: "#70dcf5",
-  presentation: Still,
-  model: () => import("./assets/Model"),
+  poster,
   register: async () => {
     (await import("./lib/mutations")).registerMutationDefaults();
   },

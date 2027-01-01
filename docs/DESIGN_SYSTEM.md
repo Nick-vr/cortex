@@ -1,8 +1,8 @@
 # Design system
 
-OLED black, white typography and safe-area insets define the shell. The Crystal reference informs the split launcher, wordmark, fine divider, vertical glass stack, arrows and centered labels. Each half is a full-height DOM link. The launcher contains no tracking or financial information.
+The launcher uses a black masthead with a cream (#ffeac1) wordmark and a double-stripe app icon. Each module supplies an edge-to-edge illustrated WebP cover. FRAME features a cinematographer with a twin-reel camera. FLUX shows a euro coin against a sunset skyline. Use ink shadows, orange and petrol blue, with visible print grain. Keep titles, settings, arrows and dividers out of the artwork.
 
-One orthographic React Three Fiber canvas draws procedural beveled panels and lathed discs. View-space studio reflections approximate glass without a framebuffer refraction pass. Pixel ratio is capped at 1.8 and steps down with repeated slow frames. Hidden documents pause. Reduced motion uses on-demand frames and skips the selection timeline. SVG representations retain the layout on unsupported hardware or context loss.
+Cards stack in portrait and share a diagonal seam in landscape. Each cover is a single accessible link, with a slanted Anton label and arrow above the darkened lower edge. The font and images are local and precached. The launcher works without WebGL. Reduced motion skips the exit timeline. Settings shares the wordmark, cream controls and display type.
 
 FRAME preserves WatchDeck's `#080a0f` cinematic charcoal ground, `#7657ff` electric violet accent, `Inter`/system-sans typography, 20px card radius, hidden scrollbars, and overlapping hero scrims inside a centered 520px column. FLUX uses amber actions, tabular Belgian EUR amounts and muted separators. The extruded chart uses proportional angles and matching keyboard-operable amount rows. Its trend bars use a shared zero baseline. Always label estimates separately from payments due.
 

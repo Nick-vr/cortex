@@ -1,12 +1,11 @@
 import type { ModuleManifest } from "@/shared/types/module";
-import { Still } from "./assets/Still";
+import poster from "./assets/euro.webp";
 export const flux = {
   id: "flux",
   name: "FLUX",
   base: "/flux",
   accent: "#ffaf4e",
-  presentation: Still,
-  model: () => import("./assets/Model"),
+  poster,
   register: async () => {
     (await import("./lib/mutations")).registerMutationDefaults();
   },

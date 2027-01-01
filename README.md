@@ -1,6 +1,6 @@
 # CORTEX
 
-A personal installable SPA. The Crystal launcher opens FRAME for films and TV or FLUX for expenses. Settings holds a single PocketBase account.
+A personal installable SPA. The illustrated launcher opens FRAME for films and TV or FLUX for expenses. Settings holds a single PocketBase account.
 
 ## Local frontend
 

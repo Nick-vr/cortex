@@ -2,7 +2,7 @@
 
 React starts once in src/main.tsx. The TanStack Router Vite plugin generates routeTree.gen.ts and splits route components. Thin files under routes compose module-owned layouts and pages. Browser history and the Pi's extensionless HTML fallback support deep links. Each module has an error component, loading state and home link to CORTEX.
 
-The app owns the session and registry. Manifests provide lightweight presentation metadata and dynamic imports for 3D objects and replay handlers. App and routes import only module index or manifest files. Modules depend on core and shared. Core can use shared types and framework-independent utilities. Shared stays independent. The architecture command resolves TypeScript imports, re-exports, literal dynamic imports and aliases, rejects forbidden edges and detects cycles.
+The app owns the session and registry. Manifests provide poster URLs and lazy replay handlers. The launcher loads its two illustrations directly. The 3D chart code loads only in FLUX Insights. App and routes import only module index or manifest files. Modules depend on core and shared. Core can use shared types and framework-independent utilities. Shared stays independent. The architecture command resolves TypeScript imports, re-exports, literal dynamic imports and aliases, rejects forbidden edges and detects cycles.
 
 ## Session and offline data
 

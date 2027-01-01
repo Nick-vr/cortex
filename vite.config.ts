@@ -53,7 +53,7 @@ export default defineConfig(({ mode }) => {
           })),
         },
         workbox: {
-          globPatterns: ["**/*.{js,css,html,woff2,svg,png}"],
+          globPatterns: ["**/*.{js,css,html,woff2,svg,png,webp}"],
           navigateFallbackDenylist: [/^\/(?:api|_|assets)(?:\/|$)/, /\.[^/]+$/],
           cleanupOutdatedCaches: true,
         },

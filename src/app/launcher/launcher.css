@@ -1,20 +1,112 @@
-.launch{position:fixed;inset:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);background:#000;isolation:isolate;container-type:size;user-select:none;animation:arrive .24s ease-out}
-.launch header{position:absolute;inset:0 0 auto;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:clamp(12px,4.5cqh,48px) clamp(12px,4cqw,65px) 0 clamp(21px,5.9cqw,80px);pointer-events:none}
-.launch h1{font:400 clamp(16px,min(4.4cqw,2.24cqh),24px)/1 Arial,sans-serif;letter-spacing:.18em;transform:scaleX(1.24);transform-origin:left}
-.launch header a{display:grid;place-items:center;width:46px;height:46px;pointer-events:auto}
-.launch header svg{width:clamp(21px,3.5cqw,27px);height:auto}
-.launch nav,.launch .stage{position:absolute;inset:0;display:grid}
-.launch .stage{pointer-events:none;transition:opacity .22s ease-out}
-.launch nav a{position:relative;text-align:center;outline-offset:-5px}
-.launch nav a+a:before{content:'';position:absolute;top:11.7%;bottom:11.7%;left:0;width:1px;background:#ffffff29}
-.launch nav span{display:flex;flex-direction:column;align-items:center;gap:clamp(6px,1.2cqh,18px);font-size:clamp(21px,min(6.9cqw,3.6cqh),42px);line-height:1;font-weight:500;letter-spacing:.01em;position:absolute;top:68.1%;width:100%;transform:scaleX(1.1)}
-.launch nav svg{width:100%}
-.launch span svg{width:.82em;height:.88em;transform:scale(.91,1.24)}
-.launch .still{position:absolute;top:44.3%;left:50%;width:min(35.6cqw,17.74cqh);transform:translate(-50%,-50%);transition:opacity .12s}
-.launch nav a:active .still{transform:translate(-50%,-50%) scale(1.05)}
-@keyframes arrive{from{opacity:0}to{opacity:1}}
-@media(max-height:550px){.launch header{padding-top:2px}.launch nav a+a:before{top:17%}}
-.launch nav{z-index:1}.launch .stage *{pointer-events:none!important}
-.launch .rail{position:absolute;inset:0;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity}
-.launch .strip{position:relative;height:100%}
-.launch nav a{scroll-snap-align:start;overflow:hidden}
+.launch {
+  position: fixed;
+  inset: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  container-type: size;
+  color: #ffeac1;
+  background: #000;
+  user-select: none;
+  animation: reveal-launcher .26s ease-out;
+}
+
+.launch header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: max(52px, 10cqh);
+  padding: min(2.2cqh, 20px) max(10px, 3cqw) 0 4.7cqw;
+}
+.launch h1 { width: min(67.5cqw, 39cqh, 410px) }
+.launch header a {
+  display: grid;
+  place-items: center;
+  width: max(46px, 10cqw);
+  max-width: 62px;
+  height: 46px;
+}
+.launch header a svg { width: clamp(22px, 5.9cqw, 32px); height: auto }
+
+.launch nav {
+  --slope: min(10cqw, 5.4cqh);
+  display: flex;
+  flex-direction: column;
+  height: calc(100% - max(52px, 10cqh));
+  overflow: auto;
+  scrollbar-width: none;
+}
+.launch nav a {
+  flex: 1 0 0;
+  position: relative;
+  min-height: 230px;
+  background: #0a0d10;
+  clip-path: polygon(0 var(--slope), 100% 0, 100% 100%, 0 100%);
+}
+.launch nav a + a {
+  margin-top: calc(-1 * var(--slope));
+  background: currentColor;
+}
+/* Two parallel cuts leave a hairline of paper between adjacent prints. */
+.launch nav a + a::before {
+  content: "";
+  position: absolute;
+  inset: 2px 0 0;
+  background: #0a0d10;
+  clip-path: inherit;
+}
+.launch .poster {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  clip-path: polygon(0 var(--slope), 100% 0, 100% 73%, 0 97%);
+}
+.launch nav a + a .poster { top: 2px }
+.launch .poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 43%;
+  mask-image: linear-gradient(to top,transparent 6%, rgb(0 0 0 / .23) 16%, #000 36%);
+  transition: transform .45s cubic-bezier(.25,.65,.3,1);
+}
+.launch .caption {
+  position: absolute;
+  inset: auto 5.6% 10% 6.7%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 400 min(15.7cqw,8.5cqh) / 1 "Anton",Impact,sans-serif;
+  text-shadow: 0 1px 5px #090908ab;
+}
+.launch nav a:last-child .caption { bottom: 8.5% }
+.launch .caption span {
+  transform: skewX(-20deg) scaleX(1.12);
+  transform-origin: left center;
+  letter-spacing: .012em;
+}
+.launch .caption svg { width: .5em; flex: none; transition: translate .24s }
+.launch nav a:focus-visible { outline: none }
+.launch nav a:focus-visible .caption { outline: 3px solid; outline-offset: 6px }
+.launch nav a:active img { transform: scale(1.04) }
+@media (hover: hover) {
+  .launch nav a:hover img { transform: scale(1.025) }
+  .launch nav a:hover .caption svg { translate: 5px }
+  .launch header a:hover { color: white }
+}
+@keyframes reveal-launcher { from { opacity: 0 } to { opacity: 1 } }
+
+/* On a wide screen keep both illustrations large enough to read as covers. */
+@container (min-aspect-ratio: 1/1) {
+  .launch header { height: max(56px, 13cqh); padding: 1cqh 3.2cqw 0 4cqw }
+  .launch nav {
+    --slope: 5cqh;
+    flex-direction: row;
+    height: calc(100% - max(56px, 13cqh));
+  }
+  .launch nav a { min-width: 42cqw; min-height: 0 }
+  .launch nav { clip-path: polygon(0 var(--slope),100% 0,100% 100%,0 100%) }
+  .launch nav a:first-child { --slope: 0px }
+  .launch nav a + a { margin-top: 0; margin-left: -5cqw; clip-path: polygon(5cqw 0,100% 0,100% 100%,0 100%) }
+  .launch nav a + a::before { inset: 0 0 0 2px }
+  .launch nav a + a .poster { inset: 0 0 0 2px; clip-path: polygon(5cqw 0,100% 0,100% 75%,0 100%) }
+  .launch .caption { font-size: min(8.5cqw,12cqh);bottom: 8%;left: 10%;right: 11% }
+  .launch nav a:last-child .caption { right: 8%; bottom: 8% }
+}
