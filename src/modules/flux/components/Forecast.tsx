@@ -1,5 +1,5 @@
-import type { cashForecast } from "../lib/budget";
-import { euro, monthName } from "../lib/expenses";
+import type { cashForecast, forecastRequirements } from "../lib/budget";
+import { euro, fullDate, monthName, shortDate } from "../lib/expenses";
 
 export function ForecastSparkline({
   forecast,
@@ -58,7 +58,13 @@ export function ForecastSparkline({
   );
 }
 
-export function Forecast({ forecast }: { forecast: ReturnType<typeof cashForecast> }) {
+export function Forecast({
+  forecast,
+  requirements,
+}: {
+  forecast: ReturnType<typeof cashForecast>;
+  requirements?: ReturnType<typeof forecastRequirements>;
+}) {
   if (!forecast)
     return (
       <section className="panel">
@@ -66,10 +72,18 @@ export function Forecast({ forecast }: { forecast: ReturnType<typeof cashForecas
           <h2>12-month cash forecast</h2>
           <span className="pill amber">Setup needed</span>
         </div>
-        <p className="quiet">
-          Incomplete plan. Add a dated balance, cash floor and confirmed monthly income. Review all
-          costs in Planning.
-        </p>
+        {requirements && requirements.missing.length > 0 ? (
+          <ul className="setup-checklist">
+            {requirements.missing.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ul>
+        ) : (
+          <p className="quiet">
+            Add your spendable balance, cash floor and a confirmed monthly income to activate the
+            forecast.
+          </p>
+        )}
       </section>
     );
   return (
@@ -90,13 +104,13 @@ export function Forecast({ forecast }: { forecast: ReturnType<typeof cashForecas
           <dd className={forecast.breach ? "danger" : "amber"}>{euro(forecast.available)}</dd>
         </div>
         <div className="mini-stat">
-          <dt>Lowest before payday · {forecast.nextLow.date.slice(5)}</dt>
+          <dt>Lowest before payday · {shortDate(forecast.nextLow.date)}</dt>
           <dd className={forecast.nextLow.balance < forecast.floor ? "danger" : ""}>
             {euro(forecast.nextLow.balance)}
           </dd>
         </div>
         <div className="mini-stat">
-          <dt>Lowest in 12m · {forecast.low.date.slice(5)}</dt>
+          <dt>Lowest in 12m · {shortDate(forecast.low.date)}</dt>
           <dd className={forecast.low.balance < forecast.floor ? "danger" : ""}>
             {euro(forecast.low.balance)}
           </dd>
@@ -104,8 +118,8 @@ export function Forecast({ forecast }: { forecast: ReturnType<typeof cashForecas
       </dl>
       {forecast.breach && (
         <p className="notice danger-box" style={{ marginBottom: 8 }}>
-          Below cash floor on {forecast.breach}
-          {forecast.runsOut ? ` · cash runs out on ${forecast.runsOut}` : ""}.
+          Below cash floor on {fullDate(forecast.breach)}
+          {forecast.runsOut ? ` · cash runs out on ${fullDate(forecast.runsOut)}` : ""}.
         </p>
       )}
       <details>

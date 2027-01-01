@@ -2,8 +2,9 @@ import { lazy, Suspense, useState } from "react";
 import { RenderBoundary, webgl } from "@/shared/components/RenderBoundary";
 import { BudgetForm, type FormRequest } from "../components/BudgetForm";
 import { CategoryEditor } from "../components/CategoryEditor";
+import { Confirm, type ConfirmRequest } from "../components/Confirm";
 import { total } from "../lib/budget";
-import { euro, monthName, shift, today } from "../lib/expenses";
+import { euro, fullDate, monthName, shift, spendingTypeLabel, today } from "../lib/expenses";
 import {
   actionBills,
   categoryOf,
@@ -32,13 +33,14 @@ export function Insights() {
   return <Report key={month} />;
 }
 function Report() {
-  const { month, data, select, submit, pay, edit, queued } = useLedger();
+  const { month, data, select, submit, pay, edit, queued, readOnly } = useLedger();
   const [selected, choose] = useState("");
   const [gl, setGl] = useState(webgl);
   const [form, setForm] = useState<FormRequest | null>(null);
   const [manage, setManage] = useState(false);
   const [restore, setRestore] = useState<ReturnType<typeof verifyRestore> | null>(null);
   const [error, setError] = useState("");
+  const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
   const now = today();
   const report = monthlyReview(data, month, now);
   const match = report.categories.find((row) => row.id === selected);
@@ -59,6 +61,7 @@ function Report() {
     amount: r.planned,
     color: palette[i % palette.length],
   }));
+  const donutTotal = total(parts, (p) => p.amount);
   const maxCategory = Math.max(1, ...report.categories.map((r) => Math.max(r.planned, r.booked)));
   const history = Array.from({ length: 6 }, (_, i) => {
     const m = shift(month, i - 5);
@@ -138,25 +141,31 @@ function Report() {
               <button
                 type="button"
                 className="outline"
-                disabled={!catalog.size}
+                disabled={!catalog.size || readOnly}
                 onClick={() => setManage(true)}
               >
                 Categories
               </button>
             </div>
             {parts.some((part) => part.amount > 0) && gl && (
-              <div className="donut" aria-hidden="true">
-                <RenderBoundary onFail={() => setGl(false)}>
-                  <Suspense fallback={null}>
-                    <Donut
-                      parts={parts.filter((part) => part.amount > 0)}
-                      selected={selected}
-                      choose={choose}
-                      reduced={matchMedia("(prefers-reduced-motion: reduce)").matches}
-                      onLost={() => setGl(false)}
-                    />
-                  </Suspense>
-                </RenderBoundary>
+              <div className="donut-wrap">
+                <div className="donut" aria-hidden="true">
+                  <RenderBoundary onFail={() => setGl(false)}>
+                    <Suspense fallback={null}>
+                      <Donut
+                        parts={parts.filter((part) => part.amount > 0)}
+                        selected={selected}
+                        choose={choose}
+                        reduced={matchMedia("(prefers-reduced-motion: reduce)").matches}
+                        onLost={() => setGl(false)}
+                      />
+                    </Suspense>
+                  </RenderBoundary>
+                </div>
+                <div className="donut-center" aria-hidden="true">
+                  <small>{match ? match.name : "Planned"}</small>
+                  <b>{euro(match ? match.planned : donutTotal)}</b>
+                </div>
               </div>
             )}
             <div className="row-list">
@@ -207,7 +216,7 @@ function Report() {
                         <span className="entry-body">
                           <span className="entry-title">{b.terms.name}</span>
                           <small>
-                            Due {b.due} · {b.terms.recurrence}
+                            Due {fullDate(b.due)} · {b.terms.recurrence}
                             {b.legacy ? " · inferred paid" : ""}
                           </small>
                         </span>
@@ -221,7 +230,7 @@ function Report() {
                         <span className="entry-body">
                           <span className="entry-title">{r.name}</span>
                           <small>
-                            Booked {r.date} · {r.type} · due {r.due}
+                            Booked {fullDate(r.date)} · {r.type} · due {fullDate(r.due)}
                           </small>
                         </span>
                         <b>{euro(r.net)}</b>
@@ -239,7 +248,7 @@ function Report() {
                         <span className="entry-body">
                           <span className="entry-title">{body.label}</span>
                           <small>
-                            {body.date} · {body.type}
+                            {fullDate(body.date)} · {spendingTypeLabel(body.type)}
                           </small>
                         </span>
                         <b>{euro(body.amount)}</b>
@@ -258,6 +267,20 @@ function Report() {
             <p className="quiet">
               Scheduled bills and booked spending on a shared baseline. Select a month to inspect.
             </p>
+            <div className="trend-legend" aria-hidden="true">
+              <span>
+                <i className="planned" /> Planned
+              </span>
+              <span>
+                <i className="actual" /> Booked
+              </span>
+              <span>
+                <i className="over" /> Over plan
+              </span>
+              <span>
+                <i className="negative" /> Net refund
+              </span>
+            </div>
             <div className="trend-grid">
               {history.map(({ m, planned, actual }) => {
                 const over = actual > planned && planned > 0;
@@ -291,19 +314,11 @@ function Report() {
 
           <section className="panel">
             <div className="panel-head">
-              <h2>{monthName(month)} review</h2>
+              <h2>{monthName(month)} details</h2>
             </div>
             <dl className="metrics">
               <div>
-                <dt>Scheduled bills</dt>
-                <dd>{euro(report.planned)}</dd>
-              </div>
-              <div>
-                <dt>Bills booked this month, net</dt>
-                <dd>{euro(report.booked)}</dd>
-              </div>
-              <div>
-                <dt>Flexible spending, net</dt>
+                <dt>Recorded spending, net</dt>
                 <dd>{euro(report.flexibleActual)}</dd>
               </div>
               <div>
@@ -313,10 +328,6 @@ function Report() {
               <div>
                 <dt>Net savings transfers</dt>
                 <dd>{euro(report.netSavings)}</dd>
-              </div>
-              <div>
-                <dt>Actual savings rate</dt>
-                <dd>{report.rate === null ? "—" : percent.format(report.rate)}</dd>
               </div>
               {report.legacy > 0 && (
                 <div>
@@ -343,6 +354,7 @@ function Report() {
               <button
                 type="button"
                 className="outline"
+                disabled={readOnly}
                 onClick={() => setForm({ kind: "reconciliation", key: `reconcile:${month}` })}
               >
                 Reconcile
@@ -396,29 +408,31 @@ function Report() {
                 {unmatched.map((row) => (
                   <div key={`${row.schedule}:${row.due}`} className="line">
                     <p>
-                      {row.name} · {row.due}
+                      {row.name} · {fullDate(row.due)}
                     </p>
                     <button
                       type="button"
                       className="outline"
                       onClick={() => {
-                        if (
-                          !confirm(
+                        setConfirming({
+                          title: "Acknowledge unmatched date?",
+                          message:
                             "Acknowledge this unmatched marker? The original date stays in the legacy record and exports.",
-                          )
-                        )
-                          return;
-                        submit({
-                          id: token(),
-                          label: row.name,
-                          changes: [
-                            patch(data, `l:${row.schedule}:${row.due}`, {
-                              kind: "legacyMarker",
-                              schedule: row.schedule,
-                              due: row.due,
-                              paid: false,
-                            }),
-                          ],
+                          confirmLabel: "Acknowledge",
+                          onConfirm: () => {
+                            submit({
+                              id: token(),
+                              label: row.name,
+                              changes: [
+                                patch(data, `l:${row.schedule}:${row.due}`, {
+                                  kind: "legacyMarker",
+                                  schedule: row.schedule,
+                                  due: row.due,
+                                  paid: false,
+                                }),
+                              ],
+                            });
+                          },
                         });
                       }}
                     >
@@ -465,7 +479,7 @@ function Report() {
                   <span className="entry-body">
                     <span className="entry-title">{r.terms.name}</span>
                     <small>
-                      {r.due} · {r.status}
+                      {fullDate(r.due)} · {r.status}
                     </small>
                   </span>
                   <b>{euro(r.remaining)}</b>
@@ -477,7 +491,9 @@ function Report() {
           <section className="panel">
             <div className="panel-head">
               <h2>Private export</h2>
-              <span className="pill">{pending} settlements</span>
+              <span className="pill">
+                {pending} {pending === 1 ? "settlement" : "settlements"}
+              </span>
             </div>
             <p className="quiet" style={{ marginBottom: 12 }}>
               Files download to this device and contain private financial information.
@@ -544,6 +560,7 @@ function Report() {
       </div>
       {form && <BudgetForm request={form} close={() => setForm(null)} />}
       {manage && <CategoryEditor catalog={catalog} close={() => setManage(false)} />}
+      <Confirm request={confirming} close={() => setConfirming(null)} />
     </article>
   );
 }

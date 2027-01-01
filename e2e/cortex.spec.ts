@@ -257,12 +257,10 @@ async function signIn(page: Page, path: string, flux = fluxFixture()) {
   return { expenses, watches, writes, episodes, flux };
 }
 async function add(page: Page) {
-  await page.getByRole("button", { name: "Add expense" }).first().click();
+  await page.getByRole("button", { name: "Add bill" }).first().click();
   await page.getByLabel("Name", { exact: true }).fill("Rail pass");
   await page.getByLabel("Amount (€)").fill("79,99");
   await page.getByLabel("Category", { exact: true }).fill("Transport");
-  await page.getByRole("button", { name: "Preview changes" }).click();
-  await expect(page.getByText("Payment preview", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Save bill", exact: true }).click();
   await expect(
     page.locator(".payment-line .entry").filter({ hasText: "Rail pass" }).first(),
@@ -304,7 +302,7 @@ test("monthly edits, payment history, chart fallback, archive and deletion confi
   await expect.poll(() => expenses.size).toBe(1);
   const payment = page.getByRole("button", { name: /^Payment · Rail pass/ }).last();
   await payment.click();
-  await page.getByRole("button", { name: "Record movement" }).click();
+  await page.getByRole("button", { name: "Record payment" }).click();
   await expect
     .poll(() => [...expenses.values()].find((e) => e.body?.kind === "settlement")?.body?.closed)
     .toBe(true);
@@ -340,18 +338,18 @@ test("monthly edits, payment history, chart fallback, archive and deletion confi
     .evaluate((canvas) => canvas.dispatchEvent(new Event("webglcontextlost")));
   await expect(page.locator("canvas")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Transport/ })).toBeVisible();
-  await page.getByRole("link", { name: "Expenses" }).click();
+  await page.getByRole("link", { name: "Bills" }).click();
   await page.getByLabel("Next month").click();
   await page.locator(".payment-line .entry").filter({ hasText: "Rail pass" }).click();
-  page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Archive", exact: true }).click();
+  await page.getByRole("button", { name: "Archive bill", exact: true }).click();
   await expect(page.getByText(/Archived|ends/)).toBeVisible();
   await page.locator(".payment-line .entry").filter({ hasText: "Rail pass" }).click();
-  page.once("dialog", (d) => d.dismiss());
   await page.getByRole("button", { name: "Delete", exact: true }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Edit bill" })).toBeVisible();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("button", { name: "Delete bill", exact: true }).click();
   await expect
     .poll(() => [...expenses.values()].find((e) => e.body?.kind === "schedule")?.body?.hidden)
     .toBe(true);
@@ -540,7 +538,7 @@ test("long ledgers, filters and Android-style back at five viewport sizes", asyn
   ]) {
     await page.setViewportSize({ width, height });
     await noOverflow(page);
-    for (const label of ["Record spending", "Previous month", "Next month", "Add expense"]) {
+    for (const label of ["Record spending", "Previous month", "Next month", "Add bill"]) {
       const box = await page.getByRole("button", { name: label, exact: true }).boundingBox();
       expect(box?.width).toBeGreaterThanOrEqual(44);
       expect(box?.height).toBeGreaterThanOrEqual(44);
@@ -550,17 +548,17 @@ test("long ledgers, filters and Android-style back at five viewport sizes", asyn
       animations: "disabled",
     });
   }
-  await page.getByRole("link", { name: "Expenses" }).click();
+  await page.getByRole("link", { name: "Bills" }).click();
   await expect(page).toHaveURL(/month=2026-03/);
-  await expect(page.getByText(/Next renewal 2026-03-20/)).toBeVisible();
+  await expect(page.getByText(/Next renewal 20 Mar 2026/)).toBeVisible();
   await page.screenshot({ path: "test-results/flux-expenses-1440.png", animations: "disabled" });
   await page.locator(".payment-line .entry").filter({ hasText: "Rail pass" }).click();
-  page.once("dialog", (d) => d.dismiss());
   await page.getByLabel("Amount (€)", { exact: true }).fill("1.234,56");
   await page.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Keep editing", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Edit bill" })).toBeVisible();
   await page.evaluate(() => history.back());
+  await page.getByRole("button", { name: "Discard", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page).toHaveURL(/flux\/schedules/);
   await page.goBack();
@@ -620,8 +618,7 @@ test("fresh setup, spending, reserve, goals and private restore", async ({ page,
   await signIn(page, "/flux/planning?month=2026-03", state);
   await page.getByRole("button", { name: "Set balance" }).click();
   await page.getByLabel("Spendable balance (€)", { exact: true }).fill("2.340,00");
-  await page.getByLabel("Minimum cash to keep (€)").fill("400");
-  await page.getByLabel(/I entered all ongoing/).check();
+  await page.getByLabel("Minimum cash floor (€)").fill("400");
   await page.getByRole("button", { name: "Save balance" }).click();
   await page.getByRole("button", { name: "Add income" }).click();
   await page.getByLabel("Income name").fill("Net pay");
@@ -635,7 +632,7 @@ test("fresh setup, spending, reserve, goals and private restore", async ({ page,
   await page.getByLabel("Deadline").fill("2026-09-10");
   await page.getByRole("button", { name: "Save goal" }).click();
   await expect(page.getByRole("progressbar", { name: "Bike progress" })).toBeVisible();
-  await page.getByRole("link", { name: "Expenses" }).click();
+  await page.getByRole("link", { name: "Bills" }).click();
   await page.getByRole("button", { name: "Add reserve" }).click();
   await page
     .getByRole("combobox", { name: "Bill", exact: true })
@@ -648,12 +645,14 @@ test("fresh setup, spending, reserve, goals and private restore", async ({ page,
   await page.getByLabel("Amount (€)", { exact: true }).fill("57,25");
   await page.getByLabel("Category", { exact: true }).fill("Groceries");
   await page.getByRole("button", { name: "Save spending" }).click();
+  await expect(page.getByRole("heading", { name: "Recorded spending" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Market/ })).toBeVisible();
   await expect.poll(() => state.entries.size).toBe(5);
-  await page.getByRole("link", { name: "Planning" }).click();
+  await page.getByRole("link", { name: "Planning", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Savings goals" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Flexible allowances" })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "What-if simulator" })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: /^Transfers in/ })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Flexible limits" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Recent transfers" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What-if scenarios" })).toHaveCount(0);
   await page.screenshot({
     path: "test-results/flux-planning.png",
     animations: "disabled",
@@ -783,7 +782,7 @@ test("two isolated offline clients replay independent FLUX writes in either orde
       ).toBeVisible();
       await Promise.all(contexts.map((context) => context.setOffline(true)));
       await payer.getByRole("button", { name: "Payment · Rail pass · 2026-03-15" }).click();
-      await payer.getByRole("button", { name: "Record movement" }).click();
+      await payer.getByRole("button", { name: "Record payment" }).click();
       await editor.locator(".payment-line .entry").filter({ hasText: "Rail pass" }).click();
       await editor.getByLabel("Amount (€)", { exact: true }).fill("90");
       await editor.getByRole("button", { name: "Preview changes" }).click();
@@ -828,8 +827,8 @@ test("previews a mapped CSV batch and saves only confirmed non-duplicate bills",
   await modal.getByRole("button", { name: "Preview rows" }).click();
   await expect(modal.getByText("2 ready · 1 duplicates · 0 invalid")).toBeVisible();
   expect(state.entries.size).toBe(0);
-  page.once("dialog", (d) => d.accept());
   await modal.getByRole("button", { name: "Confirm bills" }).click();
+  await page.getByRole("button", { name: "Import bills", exact: true }).click();
   await expect.poll(() => state.entries.size).toBe(2);
   expect(state.operations.size).toBe(1);
 });
@@ -869,4 +868,56 @@ test("replays an accepted operation after its response is lost without duplicati
   await expect(
     page.locator(".payment-line .entry").filter({ hasText: "Rail pass" }).last(),
   ).toBeVisible();
+});
+
+test("earlier-month bills, future-month spending dates, emergency transfers and goal reordering", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-03-16T13:00:00+01:00"));
+  const state = fluxFixture();
+  await signIn(page, "/flux?month=2026-03", state);
+  // New bill due earlier in the month saves in 1 tap (no hidden start-date trap).
+  await page.getByRole("button", { name: "Add bill" }).first().click();
+  await page.getByLabel("Name", { exact: true }).fill("Water");
+  await page.getByLabel("Amount (€)", { exact: true }).fill("42,50");
+  await page.getByRole("button", { name: "Housing", exact: true }).click();
+  await page.getByLabel("Due date", { exact: true }).fill("2026-03-10");
+  await page.getByRole("button", { name: "Save bill", exact: true }).click();
+  await expect(
+    page.locator(".payment-line .entry").filter({ hasText: "Water" }).first(),
+  ).toBeVisible();
+  // Navigating to next month and recording spending defaults booked date to today (not future).
+  await page.getByLabel("Next month").click();
+  await page.getByRole("button", { name: "Record spending" }).click();
+  await page.getByLabel("Description", { exact: true }).fill("Coffee");
+  await page.getByLabel("Amount (€)", { exact: true }).fill("4,50");
+  await page.getByRole("button", { name: "Food", exact: true }).click();
+  await page.getByRole("button", { name: "Save spending" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // Planning hides the month switcher, allows direct emergency transfer with optional label, and reorders goals.
+  await page.getByRole("link", { name: "Planning", exact: true }).click();
+  await expect(page.getByText("Live from today")).toBeVisible();
+  await page.getByRole("button", { name: "Transfer", exact: true }).first().click();
+  await page.getByLabel("Transfer amount (€)").fill("250");
+  await page.getByRole("button", { name: "Save transfer" }).click();
+  await expect(page.getByText("Deposit · Emergency cash")).toBeVisible();
+  for (const [label, target, deadline] of [
+    ["Holiday", "1200", "2026-08-01"],
+    ["Laptop", "1800", "2026-12-01"],
+  ] as const) {
+    await page.getByRole("button", { name: "Add goal" }).click();
+    await page.getByLabel("Goal name").fill(label);
+    await page.getByLabel("Target (€)").fill(target);
+    await page.getByLabel("Deadline").fill(deadline);
+    await page.getByRole("button", { name: "Save goal" }).click();
+  }
+  await page.getByRole("button", { name: "Move Laptop up" }).click();
+  await expect
+    .poll(() =>
+      [...state.entries.values()]
+        .filter((e) => e.body?.kind === "goal")
+        .sort((a, b) => Number(a.body?.priority) - Number(b.body?.priority))
+        .map((e) => e.body?.label),
+    )
+    .toEqual(["Laptop", "Holiday"]);
 });

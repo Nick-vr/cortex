@@ -1,6 +1,6 @@
 # FLUX ledger and planning
 
-FLUX uses EUR cents and Brussels calendar dates. The selected month stays in the URL. Overview shows the selected month’s plan and bills alongside the forecast from today. Expenses is at the existing `/flux/schedules` path. Planning manages income, allowances, balances, goals and temporary scenarios. Insights reports due dates and booking dates separately.
+FLUX uses EUR cents and Brussels calendar dates. The selected month stays in the URL. Overview shows the selected month’s plan, bills, recorded spending and income alongside the forecast from today. Bills is at the existing `/flux/schedules` path. Planning manages balance, floor, emergency cash, goals, expected income and transfers. Insights reports due dates and booking dates separately.
 
 ## Reading the numbers
 

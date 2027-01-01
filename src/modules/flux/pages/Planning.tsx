@@ -1,24 +1,58 @@
+import { ArrowDown, ArrowUp } from "lucide-react";
 import { useState } from "react";
 import { BudgetForm, type FormRequest } from "../components/BudgetForm";
 import { Forecast } from "../components/Forecast";
-import { allocated, cashForecast, monthlyPlan } from "../lib/budget";
-import { euro, today } from "../lib/expenses";
+import { allocated, cashForecast, forecastRequirements, monthlyPlan } from "../lib/budget";
+import { euro, fullDate, shortDate, today } from "../lib/expenses";
+import { schedules } from "../lib/ledger";
 import { goalPlan } from "../lib/planning";
-import { entries } from "../lib/records";
+import { entries, patch, token } from "../lib/records";
 import { useLedger } from "./Layout";
 
 export function Planning() {
-  const { data } = useLedger();
+  const { data, submit, readOnly } = useLedger();
   const [form, setForm] = useState<FormRequest | null>(null);
   const plan = entries(data, "profile")[0]?.body;
   const income = entries(data, "income");
   const now = today();
+  const currentMonth = now.slice(0, 7);
   const forecast = cashForecast(data, now);
-  const currentPlan = monthlyPlan(data, now.slice(0, 7), now);
+  const requirements = forecastRequirements(data, now);
+  const currentPlan = monthlyPlan(data, currentMonth, now);
   const goals = goalPlan(data, now, currentPlan.capacity);
   const emergencyHeld = plan
     ? allocated(data, "emergency", plan.emergency, plan.asOf ?? now, now)
     : null;
+
+  const transfers = entries(data, "transfer")
+    .sort((a, b) => b.body.date.localeCompare(a.body.date))
+    .slice(0, 12);
+  const items = schedules(data);
+
+  function fundLabel(target: string) {
+    if (target === "emergency") return "Emergency cash";
+    if (target === "long-term") return "Long-term savings";
+    const g = entries(data, "goal").find((row) => row.key === target);
+    if (g) return g.body.label;
+    const r = entries(data, "reserve").find((row) => row.key === target);
+    if (r) {
+      return items.find((i) => i.id === r.body.schedule)?.versions.at(-1)?.name ?? r.body.schedule;
+    }
+    return target;
+  }
+
+  function reorderGoal(index: number, delta: -1 | 1) {
+    const targetIndex = index + delta;
+    if (targetIndex < 0 || targetIndex >= goals.goals.length) return;
+    const reordered = [...goals.goals];
+    const [moved] = reordered.splice(index, 1);
+    reordered.splice(targetIndex, 0, moved);
+    submit({
+      id: token(),
+      label: `Reorder ${moved.body.label}`,
+      changes: reordered.map((g, idx) => patch(data, g.key, { ...g.body, priority: idx + 1 })),
+    });
+  }
 
   return (
     <div className="stack">
@@ -27,6 +61,7 @@ export function Planning() {
         <button
           type="button"
           className="outline accent"
+          disabled={readOnly}
           onClick={() => setForm({ kind: "profile", key: "profile" })}
         >
           {plan ? "Edit balance" : "Set balance"}
@@ -36,17 +71,14 @@ export function Planning() {
       <dl className="bento-kpis">
         <div className="kpi-tile hero">
           <div className="kpi-top">
-            <dt>Last reconciled balance{plan?.asOf ? ` · ${plan.asOf}` : ""}</dt>
+            <dt>Last reconciled balance{plan?.asOf ? ` · ${fullDate(plan.asOf)}` : ""}</dt>
             <span className="pill">
               {plan?.floor == null ? "No floor" : `Floor ${euro(plan.floor)}`}
             </span>
           </div>
           <dd>{plan?.balance == null ? "—" : euro(plan.balance)}</dd>
           <div className="kpi-foot">
-            <span>
-              Emergency cash held separately:{" "}
-              <span className="ok-text">{emergencyHeld == null ? "—" : euro(emergencyHeld)}</span>
-            </span>
+            <span>Spendable account starting point</span>
           </div>
         </div>
         <div className="kpi-tile">
@@ -62,11 +94,24 @@ export function Planning() {
         </div>
         <div className="kpi-tile">
           <div className="kpi-top">
-            <dt>Cash floor</dt>
+            <dt>Emergency cash</dt>
           </div>
-          <dd>{plan?.floor == null ? "—" : euro(plan.floor)}</dd>
+          <dd className="ok-text">{emergencyHeld == null ? "—" : euro(emergencyHeld)}</dd>
           <div className="kpi-foot">
-            <span>Protected buffer</span>
+            <span>Held separately</span>
+            <button
+              type="button"
+              className="next-tile-action"
+              disabled={readOnly}
+              onClick={() =>
+                setForm({
+                  kind: "transfer",
+                  initial: { kind: "transfer", target: "emergency" },
+                })
+              }
+            >
+              Transfer
+            </button>
           </div>
         </div>
       </dl>
@@ -76,13 +121,18 @@ export function Planning() {
           <section className="panel">
             <div className="panel-head">
               <h2>Savings goals</h2>
-              <button type="button" className="outline" onClick={() => setForm({ kind: "goal" })}>
+              <button
+                type="button"
+                className="outline"
+                disabled={readOnly}
+                onClick={() => setForm({ kind: "goal" })}
+              >
                 Add goal
               </button>
             </div>
             {goals.goals.length > 0 ? (
               <div>
-                {goals.goals.map((goal) => (
+                {goals.goals.map((goal, index) => (
                   <article className="meter-item" key={goal.key}>
                     <div className="payment-line" style={{ borderTop: 0, padding: 0 }}>
                       <button
@@ -92,13 +142,12 @@ export function Planning() {
                         onClick={() => setForm({ kind: "goal", key: goal.key })}
                       >
                         <span className="entry-icon" aria-hidden="true">
-                          P{goal.body.priority}
+                          #{index + 1}
                         </span>
                         <span className="entry-body">
                           <span className="entry-title">{goal.body.label}</span>
                           <span className="entry-meta">
-                            <span className="pill">{goal.body.type}</span>
-                            <span>Due {goal.body.deadline}</span>
+                            <span>Due {fullDate(goal.body.deadline)}</span>
                             {goal.remaining === 0 && <span className="pill ok">Funded</span>}
                             {goal.shortfall > 0 && <span className="pill danger">Shortfall</span>}
                           </span>
@@ -108,9 +157,32 @@ export function Planning() {
                           <small>of {euro(goal.body.target)}</small>
                         </b>
                       </button>
+                      {goals.goals.length > 1 && (
+                        <div className="goal-reorder">
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            aria-label={`Move ${goal.body.label} up`}
+                            disabled={index === 0 || readOnly}
+                            onClick={() => reorderGoal(index, -1)}
+                          >
+                            <ArrowUp size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            aria-label={`Move ${goal.body.label} down`}
+                            disabled={index === goals.goals.length - 1 || readOnly}
+                            onClick={() => reorderGoal(index, 1)}
+                          >
+                            <ArrowDown size={15} />
+                          </button>
+                        </div>
+                      )}
                       <button
                         type="button"
                         className="icon-btn"
+                        disabled={readOnly}
                         aria-label={`Transfer to ${goal.body.label}`}
                         onClick={() =>
                           setForm({
@@ -155,7 +227,11 @@ export function Planning() {
                       <div>
                         <dt>Projected finish</dt>
                         <dd>
-                          {goal.remaining === 0 ? "Funded" : (goal.finish ?? "No funded date")}
+                          {goal.remaining === 0
+                            ? "Funded"
+                            : goal.finish
+                              ? fullDate(goal.finish)
+                              : "No funded date"}
                         </dd>
                       </div>
                     </dl>
@@ -164,8 +240,7 @@ export function Planning() {
               </div>
             ) : (
               <p className="quiet">
-                Add a target, deadline and any money already allocated. Earlier priorities use
-                monthly capacity first.
+                Add a target and deadline. Higher goals receive monthly capacity first.
               </p>
             )}
           </section>
@@ -173,7 +248,12 @@ export function Planning() {
           <section className="panel">
             <div className="panel-head">
               <h2>Expected income</h2>
-              <button type="button" className="outline" onClick={() => setForm({ kind: "income" })}>
+              <button
+                type="button"
+                className="outline"
+                disabled={readOnly}
+                onClick={() => setForm({ kind: "income" })}
+              >
                 Add income
               </button>
             </div>
@@ -193,7 +273,7 @@ export function Planning() {
                       <span className="entry-title">{body.label}</span>
                       <span className="entry-meta">
                         <span>{body.cadence}</span>
-                        <span>{body.date}</span>
+                        <span>{fullDate(body.date)}</span>
                         <span className={`pill ${body.confirmed ? "ok" : "amber"}`}>
                           {body.confirmed ? "Confirmed" : "Unconfirmed"}
                         </span>
@@ -210,7 +290,53 @@ export function Planning() {
         </section>
 
         <aside className="stack">
-          <Forecast forecast={forecast} />
+          <Forecast forecast={forecast} requirements={requirements} />
+
+          <section className="panel">
+            <div className="panel-head">
+              <h2>Recent transfers</h2>
+              <button
+                type="button"
+                className="outline"
+                disabled={readOnly}
+                onClick={() => setForm({ kind: "transfer" })}
+              >
+                Transfer
+              </button>
+            </div>
+            {transfers.length > 0 ? (
+              <div className="row-list">
+                {transfers.map(({ key, body }) => {
+                  const deposit = body.direction === "deposit";
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      className="entry"
+                      onClick={() => setForm({ kind: "transfer", key })}
+                    >
+                      <span className="entry-body">
+                        <span className="entry-title">{body.label}</span>
+                        <span className="entry-meta">
+                          <time dateTime={body.date}>{shortDate(body.date)}</time>
+                          <span>{fundLabel(body.target)}</span>
+                        </span>
+                      </span>
+                      <b className={deposit ? "ok-text" : "amber-text"}>
+                        {deposit ? "→ " : "← "}
+                        {euro(body.amount)}
+                      </b>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="quiet">
+                Record deposits or withdrawals for goals, bill reserves, emergency cash or long-term
+                savings.
+              </p>
+            )}
+          </section>
         </aside>
       </div>
       {form && <BudgetForm request={form} close={() => setForm(null)} />}

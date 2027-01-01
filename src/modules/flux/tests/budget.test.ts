@@ -3,13 +3,21 @@ import {
   budgetCapacity,
   cashForecast,
   flexible,
+  forecastRequirements,
   incomeDates,
   monthlyPlan,
   reserveFunding,
   reserveStatus,
 } from "../lib/budget";
 import { csvPreview, parseCSV } from "../lib/csv";
-import type { Expense, Terms } from "../lib/expenses";
+import {
+  type Expense,
+  formatCentsInput,
+  fullDate,
+  shortDate,
+  spendingTypeLabel,
+  type Terms,
+} from "../lib/expenses";
 import { bills, monthlyEquivalent } from "../lib/ledger";
 import { emptyLedger, type Ledger, type Payload } from "../lib/records";
 import { monthlyReview } from "../lib/review";
@@ -238,4 +246,28 @@ it("books automatic bills in cash forecast and monthly review on their due date"
     booked: 95000,
   });
   expect(cashForecast(data, "2026-01-03")?.balance).toBe(105000);
+});
+
+it("reports exact missing forecast requirements and formats Belgian dates and amounts", () => {
+  expect(forecastRequirements(emptyLedger, "2026-03-16")).toMatchObject({
+    ready: false,
+    missing: ["Set spendable balance", "Set minimum cash floor", "Add confirmed monthly income"],
+  });
+  const partial = ledger([], [["profile", { ...profile, complete: false }]]);
+  expect(forecastRequirements(partial, "2026-03-16").missing).toEqual([
+    "Add confirmed monthly income",
+  ]);
+  const ready = ledger(
+    [],
+    [
+      ["profile", { ...profile, complete: false }],
+      ["income", income],
+    ],
+  );
+  expect(forecastRequirements(ready, "2026-03-16").ready).toBe(true);
+  expect(cashForecast(ready, "2026-03-16")).not.toBeNull();
+  expect(shortDate("2026-03-16")).toBe("16/03");
+  expect(fullDate("2026-03-16")).toBe("16 Mar 2026");
+  expect(formatCentsInput(7999)).toBe("79,99");
+  expect(spendingTypeLabel("cardPurchase")).toBe("Credit card");
 });

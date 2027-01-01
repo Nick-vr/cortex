@@ -39,6 +39,27 @@ export interface Payment extends Terms {
 }
 const formatter = new Intl.NumberFormat("nl-BE", { style: "currency", currency: "EUR" });
 export const euro = (cents: number) => formatter.format(cents / 100);
+export const formatCentsInput = (cents: number | null | undefined) =>
+  cents == null ? "" : (cents / 100).toFixed(2).replace(".", ",");
+export const shortDate = (iso: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : iso;
+export const fullDate = (iso: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(iso)
+    ? new Date(`${iso}T12:00Z`).toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        timeZone: "UTC",
+      })
+    : iso;
+const spendingLabels = {
+  purchase: "Purchase",
+  cardPurchase: "Credit card",
+  cardRepayment: "Card repayment",
+  refund: "Refund",
+  reimbursement: "Reimbursement",
+} as const;
+export const spendingTypeLabel = (type: keyof typeof spendingLabels) => spendingLabels[type];
 export function parseCents(value: string): number | undefined {
   const clean = value.trim().replace(/[  ]/g, " ");
   const belgian = /^(?:\d{1,3}(?:\.\d{3})+|\d{1,3}(?: \d{3})+)(?:,\d{1,2})?$/;

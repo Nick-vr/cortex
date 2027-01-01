@@ -374,6 +374,20 @@ function flexibleFlows(ledger: Ledger, from: string, through: string, now: strin
   return flows;
 }
 
+export function forecastRequirements(ledger: Ledger, now: string) {
+  const profile = entries(ledger, "profile")[0]?.body;
+  const hasBalance = profile?.balance != null && !!profile.asOf && profile.asOf <= now;
+  const hasFloor = profile?.floor != null;
+  const hasIncome = entries(ledger, "income").some(
+    ({ body }) => body.confirmed && body.cadence === "Monthly",
+  );
+  const missing: string[] = [];
+  if (!hasBalance) missing.push("Set spendable balance");
+  if (!hasFloor) missing.push("Set minimum cash floor");
+  if (!hasIncome) missing.push("Add confirmed monthly income");
+  return { hasBalance, hasFloor, hasIncome, ready: missing.length === 0, missing };
+}
+
 export function cashForecast(ledger: Ledger, now: string, extra: Flow[] = []) {
   const profile = entries(ledger, "profile")[0]?.body;
   const through = endOf(shift(now.slice(0, 7), 11));
@@ -382,7 +396,6 @@ export function cashForecast(ledger: Ledger, now: string, extra: Flow[] = []) {
     profile.floor == null ||
     !profile.asOf ||
     profile.asOf > now ||
-    !profile.complete ||
     !entries(ledger, "income").some(({ body }) => body.confirmed && body.cadence === "Monthly")
   )
     return null;

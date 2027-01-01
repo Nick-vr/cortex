@@ -7,13 +7,14 @@ import {
   LayoutGrid,
   PieChart,
   Plus,
-  Receipt,
+  ReceiptEuro,
   Target,
 } from "lucide-react";
 import { createContext, useContext, useState, useSyncExternalStore } from "react";
+import { Confirm, type ConfirmRequest } from "../components/Confirm";
 import { type EditBill, Editor } from "../components/Editor";
 import { Settlement } from "../components/Settlement";
-import { euro, monthName, shift, today } from "../lib/expenses";
+import { euro, fullDate, monthName, shift, today } from "../lib/expenses";
 import type { Bill } from "../lib/ledger";
 import { clearDraft, useExpenses } from "../lib/mutations";
 import { type Ledger, type Operation, type Payload, patch, token } from "../lib/records";
@@ -24,6 +25,7 @@ interface Context {
   month: string;
   date: string;
   queued: number;
+  readOnly: boolean;
   edit: (request?: Omit<EditBill, "date"> & { date?: string }) => void;
   pay: (row: Bill) => void;
   submit: (operation: Operation) => void;
@@ -36,25 +38,26 @@ export function useLedger() {
   return value;
 }
 const subscribe = (fn: () => void) => onlineManager.subscribe(fn);
-function description(body: Payload | null | undefined) {
-  if (!body) return "No record";
+
+function describePayload(body: Payload | null | undefined): string[] {
+  if (!body) return ["No record"];
   if (body.kind === "schedule")
-    return body.versions
-      .map(
-        (v) =>
-          `${v.effective} · ${v.name} · ${euro(v.amount)} · ${v.recurrence} · due anchor ${v.payment}${v.archived ? " · archived" : v.paused ? " · paused" : ""}`,
-      )
-      .join("\n");
+    return body.versions.map(
+      (v) =>
+        `${fullDate(v.effective)} · ${v.name} · ${euro(v.amount)} · ${v.recurrence}${v.archived ? " · archived" : v.paused ? " · paused" : ""}`,
+    );
   if (body.kind === "adjustment")
-    return `${body.terms.name} · ${euro(body.terms.amount)} · ${body.due}${body.skipped ? " · skipped" : ""}`;
+    return [
+      `${body.terms.name} · ${euro(body.terms.amount)} · ${fullDate(body.due)}${body.skipped ? " · skipped" : ""}`,
+    ];
   if (body.kind === "settlement")
-    return body.movements.map((p) => `${p.type} · ${p.date} · ${euro(p.amount)}`).join("\n");
-  return JSON.stringify(body, null, 2);
+    return body.movements.map((p) => `${p.type} · ${fullDate(p.date)} · ${euro(p.amount)}`);
+  return [JSON.stringify(body)];
 }
 
 const navItems = [
   { to: "/flux", label: "Overview", Icon: LayoutGrid },
-  { to: "/flux/schedules", label: "Expenses", Icon: Receipt },
+  { to: "/flux/schedules", label: "Bills", Icon: ReceiptEuro },
   { to: "/flux/planning", label: "Planning", Icon: Target },
   { to: "/flux/insights", label: "Insights", Icon: PieChart },
 ] as const;
@@ -70,12 +73,15 @@ export function Layout() {
   };
   const [editing, setEdit] = useState<EditBill | null>(null);
   const [paying, setPay] = useState<Bill | null>(null);
+  const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
   const { data, isError, refetch, submit, drafts, pending } = useExpenses();
   const queued = useIsMutating({ mutationKey: ["flux"] });
   const online = useSyncExternalStore(subscribe, () => onlineManager.isOnline());
   const path = useRouterState({ select: (s) => s.location.pathname.replace(/\/$/, "") });
+  const readOnly = import.meta.env.DEV;
   const edit: Context["edit"] = (request) => setEdit({ date, ...request });
   const shortMonth = `${monthName(month, true)} ${month.slice(0, 4)}`;
+  const isPlanning = path === "/flux/planning";
 
   return (
     <main className="flux ledger">
@@ -89,29 +95,33 @@ export function Layout() {
             <span>Personal cashflow</span>
           </span>
         </Link>
-        <div className="month">
-          <button
-            type="button"
-            aria-label="Previous month"
-            onClick={() => select(shift(month, -1))}
-          >
-            <ChevronLeft size={18} />
-          </button>
-          <div className="month-picker">
-            <span className="month-label" aria-hidden="true">
-              {shortMonth}
-            </span>
-            <input
-              type="month"
-              aria-label="Selected month"
-              value={month}
-              onChange={(e) => select(e.target.value)}
-            />
+        {isPlanning ? (
+          <span className="pill">Live from today</span>
+        ) : (
+          <div className="month">
+            <button
+              type="button"
+              aria-label="Previous month"
+              onClick={() => select(shift(month, -1))}
+            >
+              <ChevronLeft size={18} />
+            </button>
+            <div className="month-picker">
+              <span className="month-label" aria-hidden="true">
+                {shortMonth}
+              </span>
+              <input
+                type="month"
+                aria-label="Selected month"
+                value={month}
+                onChange={(e) => select(e.target.value)}
+              />
+            </div>
+            <button type="button" aria-label="Next month" onClick={() => select(shift(month, 1))}>
+              <ChevronRight size={18} />
+            </button>
           </div>
-          <button type="button" aria-label="Next month" onClick={() => select(shift(month, 1))}>
-            <ChevronRight size={18} />
-          </button>
-        </div>
+        )}
       </header>
 
       <div className="flux-dock">
@@ -131,10 +141,10 @@ export function Layout() {
         </nav>
         <button
           type="button"
-          aria-label="Add expense"
+          aria-label="Add bill"
           className="add"
           onClick={() => edit()}
-          disabled={!data || import.meta.env.DEV}
+          disabled={!data || readOnly}
         >
           <Plus size={20} aria-hidden="true" />
           <span className="add-text">Add bill</span>
@@ -159,7 +169,7 @@ export function Layout() {
           )}
         </div>
       )}
-      {import.meta.env.DEV && (
+      {readOnly && (
         <p className="quiet" style={{ marginBottom: 10 }}>
           Connected development is read-only.
         </p>
@@ -186,29 +196,36 @@ export function Layout() {
                     "Legacy change"}
                 </summary>
                 <p>{reason}</p>
-                {operation?.changes.map((change) => (
-                  <div key={change.key} className="draft-compare">
-                    <div>
-                      <h3>Current</h3>
-                      <pre>
-                        {description(
-                          data.entities.find((e) => e.key === change.key)?.body ??
-                            (data.legacy.some((e) => e.id === change.key)
-                              ? {
-                                  kind: "schedule",
-                                  versions:
-                                    data.legacy.find((e) => e.id === change.key)?.versions ?? [],
-                                }
-                              : undefined),
-                        )}
-                      </pre>
+                {operation?.changes.map((change) => {
+                  const currentBody =
+                    data.entities.find((e) => e.key === change.key)?.body ??
+                    (data.legacy.some((e) => e.id === change.key)
+                      ? {
+                          kind: "schedule" as const,
+                          versions: data.legacy.find((e) => e.id === change.key)?.versions ?? [],
+                        }
+                      : undefined);
+                  return (
+                    <div key={change.key} className="draft-compare">
+                      <div className="draft-card">
+                        <h3>Current</h3>
+                        <ul className="draft-lines">
+                          {describePayload(currentBody).map((line) => (
+                            <li key={line}>{line}</li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div className="draft-card">
+                        <h3>Draft</h3>
+                        <ul className="draft-lines">
+                          {describePayload(change.body).map((line) => (
+                            <li key={line}>{line}</li>
+                          ))}
+                        </ul>
+                      </div>
                     </div>
-                    <div>
-                      <h3>Draft</h3>
-                      <pre>{description(change.body)}</pre>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
                 {legacy && <pre>{JSON.stringify(legacy, null, 2)}</pre>}
                 <div className="actions" style={{ marginTop: 8 }}>
                   {canEdit && (
@@ -225,11 +242,17 @@ export function Layout() {
                       type="button"
                       className="outline"
                       onClick={() => {
-                        if (!confirm("Apply these reviewed values to the current records?")) return;
-                        submit({
-                          id: operation.id,
-                          label: operation.label,
-                          changes: operation.changes.map((c) => patch(data, c.key, c.body)),
+                        setConfirming({
+                          title: "Apply saved draft?",
+                          message: "Apply these reviewed values over the current server records?",
+                          confirmLabel: "Apply draft",
+                          onConfirm: () => {
+                            submit({
+                              id: operation.id,
+                              label: operation.label,
+                              changes: operation.changes.map((c) => patch(data, c.key, c.body)),
+                            });
+                          },
                         });
                       }}
                     >
@@ -240,7 +263,13 @@ export function Layout() {
                     type="button"
                     className="outline danger"
                     onClick={() => {
-                      if (confirm("Discard this saved draft?")) clearDraft(id);
+                      setConfirming({
+                        title: "Discard saved draft?",
+                        message: "Remove this unapplied draft from this device?",
+                        confirmLabel: "Discard draft",
+                        danger: true,
+                        onConfirm: () => clearDraft(id),
+                      });
                     }}
                   >
                     Discard draft
@@ -252,7 +281,9 @@ export function Layout() {
         </section>
       )}
       {data ? (
-        <context.Provider value={{ data, month, date, queued, edit, pay: setPay, submit, select }}>
+        <context.Provider
+          value={{ data, month, date, queued, readOnly, edit, pay: setPay, submit, select }}
+        >
           <Outlet />
         </context.Provider>
       ) : (
@@ -273,6 +304,7 @@ export function Layout() {
       {data && paying && (
         <Settlement bill={paying} ledger={data} close={() => setPay(null)} submit={submit} />
       )}
+      <Confirm request={confirming} close={() => setConfirming(null)} />
     </main>
   );
 }

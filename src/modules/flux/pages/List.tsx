@@ -3,7 +3,7 @@ import { useState } from "react";
 import { BillImport } from "../components/BillImport";
 import { BudgetForm, type FormRequest } from "../components/BudgetForm";
 import { reserveStatus } from "../lib/budget";
-import { at, cycles, endOf, euro, shift, today } from "../lib/expenses";
+import { at, cycles, endOf, euro, fullDate, monthName, shift, today } from "../lib/expenses";
 import {
   bills,
   categoryCatalog,
@@ -22,7 +22,7 @@ function statusTone(status: string) {
 }
 
 export function Schedules() {
-  const { data, month, date, edit } = useLedger();
+  const { data, month, date, edit, readOnly } = useLedger();
   const [importing, setImporting] = useState(false);
   const [form, setForm] = useState<FormRequest | null>(null);
   const [query, search] = useState("");
@@ -32,6 +32,7 @@ export function Schedules() {
   const [order, setOrder] = useState("Date");
   const [state, setState] = useState("");
   const now = today();
+  const monthEnd = endOf(month);
   const twelve = endOf(shift(date.slice(0, 7), 11));
   const reserves = reserveStatus(data, now);
   const scheduled = bills(data, date, twelve, now);
@@ -39,8 +40,10 @@ export function Schedules() {
     .filter((s) => !s.hidden)
     .map((item) => {
       const next = nextBill(data, item, date);
-      const v = next?.terms ?? at(item, date) ?? item.versions[0];
-      const current = at(item, date);
+      // Evaluate status as of the end of the selected month so bills starting
+      // later in the same month count as Active rather than Future.
+      const current = at(item, monthEnd);
+      const v = next?.terms ?? current ?? item.versions[0];
       const status = current?.archived
         ? "Archived"
         : current?.paused
@@ -55,7 +58,7 @@ export function Schedules() {
         next,
         v,
         status,
-        future: item.versions.slice(1).find((other) => other.effective > date),
+        future: item.versions.slice(1).find((other) => other.effective > monthEnd),
         annual: scheduled
           .filter((row) => row.schedule === item.id && row.status !== "Skipped")
           .reduce((sum, row) => sum + row.terms.amount, 0),
@@ -93,7 +96,7 @@ export function Schedules() {
       .filter((row) => row.status === "Active")
       .reduce((sum, row) => sum + monthlyEquivalent(row.v), 0);
   const activeCount = rows.filter((row) => row.status === "Active").length;
-  const scheduledMonth = bills(data, `${month}-01`, endOf(month), now)
+  const scheduledMonth = bills(data, `${month}-01`, monthEnd, now)
     .filter((bill) => bill.status !== "Skipped")
     .reduce((sum, bill) => sum + bill.terms.amount, 0);
   const annualTotal = rows.reduce((sum, row) => sum + row.annual, 0);
@@ -103,14 +106,14 @@ export function Schedules() {
     <div className="stack">
       <div className="page-head">
         <h1>Bills</h1>
-        <div className="actions">
-          <button type="button" className="outline" onClick={() => setImporting(true)}>
-            CSV
-          </button>
-          <button type="button" className="outline" onClick={() => edit()}>
-            Add bill
-          </button>
-        </div>
+        <button
+          type="button"
+          className="outline"
+          disabled={readOnly}
+          onClick={() => setImporting(true)}
+        >
+          CSV
+        </button>
       </div>
 
       <dl className="bento-kpis">
@@ -126,7 +129,7 @@ export function Schedules() {
         </div>
         <div className="kpi-tile">
           <div className="kpi-top">
-            <dt>Scheduled in {month}</dt>
+            <dt>Scheduled in {monthName(month, true)}</dt>
           </div>
           <dd>{euro(scheduledMonth)}</dd>
           <div className="kpi-foot">
@@ -136,7 +139,9 @@ export function Schedules() {
         <div className="kpi-tile">
           <div className="kpi-top">
             <dt>Bill reserves</dt>
-            <span className="pill">{reserves.length} funds</span>
+            <span className="pill">
+              {reserves.length} {reserves.length === 1 ? "fund" : "funds"}
+            </span>
           </div>
           <dd className="amber-text">{euro(reservedTotal)}</dd>
           <div className="kpi-foot">
@@ -157,7 +162,7 @@ export function Schedules() {
           <div className="search">
             <input
               type="search"
-              aria-label="Search expenses"
+              aria-label="Search bills"
               placeholder="Search bills"
               value={query}
               onChange={(e) => search(e.target.value)}
@@ -245,8 +250,8 @@ export function Schedules() {
               const initial = (cat.trim()[0] || v.name.trim()[0] || "€").toUpperCase();
               const nextLabel = next
                 ? v.recurrence === "Yearly"
-                  ? `Next renewal ${next.due}`
-                  : `Next ${next.due}`
+                  ? `Next renewal ${fullDate(next.due)}`
+                  : `Next ${fullDate(next.due)}`
                 : "No upcoming";
               return (
                 <div className="payment-line" key={item.id}>
@@ -283,7 +288,7 @@ export function Schedules() {
                       </span>
                       {future && (
                         <span className="bill-row-note">
-                          Revision {future.effective} · {euro(future.amount)}
+                          Revision {fullDate(future.effective)} · {euro(future.amount)}
                           {future.archived ? " · ends" : future.paused ? " · paused" : ""}
                         </span>
                       )}
@@ -304,6 +309,7 @@ export function Schedules() {
               <button
                 type="button"
                 className="outline accent"
+                disabled={!rows.length && readOnly}
                 onClick={rows.length ? reset : () => edit()}
               >
                 {rows.length ? "Reset filters" : "Add a bill"}
@@ -319,7 +325,7 @@ export function Schedules() {
               <button
                 type="button"
                 className="outline"
-                disabled={!rows.length}
+                disabled={!rows.length || readOnly}
                 onClick={() => setForm({ kind: "reserve" })}
               >
                 Add reserve
@@ -346,13 +352,13 @@ export function Schedules() {
                             {!!reserve.next?.perPayday && (
                               <small className="amber-text">
                                 {euro(reserve.next.perPayday)} per payday · due{" "}
-                                {reserve.next.bill.due}
+                                {fullDate(reserve.next.bill.due)}
                               </small>
                             )}
                             {!!reserve.next?.dueNow && (
                               <small className="danger">
                                 {euro(reserve.next.dueNow)} unfunded · no payday before{" "}
-                                {reserve.next.bill.due}
+                                {fullDate(reserve.next.bill.due)}
                               </small>
                             )}
                           </span>
@@ -364,6 +370,7 @@ export function Schedules() {
                         <button
                           type="button"
                           className="icon-btn"
+                          disabled={readOnly}
                           aria-label={`Transfer to ${reserve.label} reserve`}
                           onClick={() =>
                             setForm({
@@ -390,30 +397,6 @@ export function Schedules() {
                 Set money aside for irregular bills such as insurance and tax.
               </p>
             )}
-          </section>
-
-          <section className="panel">
-            <div className="panel-head">
-              <h2>Commitments breakdown</h2>
-            </div>
-            <dl className="metrics">
-              <div>
-                <dt>Full monthly equivalent</dt>
-                <dd>{euro(monthly(rows))}</dd>
-              </div>
-              <div>
-                <dt>Scheduled in {month}</dt>
-                <dd>{euro(scheduledMonth)}</dd>
-              </div>
-              <div>
-                <dt>Dated bills through {twelve}</dt>
-                <dd>{euro(annualTotal)}</dd>
-              </div>
-            </dl>
-            <p className="quiet" style={{ marginTop: 8 }}>
-              Monthly equivalents spread recurring costs across the year. Dated bills use the actual
-              calendar.
-            </p>
           </section>
         </aside>
       </div>

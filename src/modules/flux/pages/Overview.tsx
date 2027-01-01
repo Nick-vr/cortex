@@ -4,14 +4,23 @@ import { useState } from "react";
 import { BillRow } from "../components/BillRow";
 import { BudgetForm, type FormRequest } from "../components/BudgetForm";
 import { Forecast, ForecastSparkline } from "../components/Forecast";
-import { cashForecast, monthlyPlan, total } from "../lib/budget";
-import { endOf, euro, monthName, today } from "../lib/expenses";
+import { cashForecast, forecastRequirements, monthlyPlan, total } from "../lib/budget";
+import {
+  endOf,
+  euro,
+  fullDate,
+  monthName,
+  shortDate,
+  spendingTypeLabel,
+  today,
+} from "../lib/expenses";
 import { categoryCatalog, categoryOf, earlier as earliest, later, schedules } from "../lib/ledger";
 import { goalPlan } from "../lib/planning";
+import { entries } from "../lib/records";
 import { useLedger } from "./Layout";
 
 export function Payments() {
-  const { data, month, pay } = useLedger();
+  const { data, month, pay, readOnly } = useLedger();
   const [form, setForm] = useState<FormRequest | null>(null);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
@@ -22,6 +31,7 @@ export function Payments() {
   const monthPlan = monthlyPlan(data, month, now);
   const goals = goalPlan(data, now, monthPlan.capacity);
   const forecast = cashForecast(data, now);
+  const requirements = forecastRequirements(data, now);
   const rows = monthPlan.rows;
   const openRows = rows.filter((r) => r.remaining > 0 && r.status !== "Skipped");
   const earlier = monthPlan.open.filter((row) => row.due < `${month}-01` && row.due < now);
@@ -46,14 +56,14 @@ export function Payments() {
         .includes(query.trim().toLowerCase()),
   );
   const expected = monthPlan.expected.filter((r) => !r.received);
+  const hasIncomeSources = entries(data, "income").length > 0;
+  const monthSpending = entries(data, "spending")
+    .filter(({ body }) => body.date.startsWith(month))
+    .sort((a, b) => b.body.date.localeCompare(a.body.date));
+  const monthReceipts = entries(data, "receipt")
+    .filter(({ body }) => body.date.startsWith(month))
+    .sort((a, b) => b.body.date.localeCompare(a.body.date));
 
-  const flexPlan = monthPlan.flexible.categories.reduce((sum, c) => sum + c.plan, 0);
-  const flexPct =
-    flexPlan > 0
-      ? Math.max(0, Math.min(100, Math.round((monthPlan.flexible.left / flexPlan) * 100)))
-      : 0;
-  const ringCircumference = 2 * Math.PI * 17;
-  const ringDash = (flexPct / 100) * ringCircumference;
   const plannedTotal = total(monthPlan.planned, (r) => r.terms.amount);
   const outstandingTotal = total(rows, (r) => r.remaining);
 
@@ -64,6 +74,7 @@ export function Payments() {
         <button
           type="button"
           className="outline accent"
+          disabled={readOnly}
           onClick={() => setForm({ kind: "spending" })}
         >
           Record spending
@@ -74,12 +85,11 @@ export function Payments() {
         <div className="notice danger-box line" role="alert">
           <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
             <AlertTriangle size={17} aria-hidden="true" />
-            Projected cash shortage · {forecast.breach} · Low {euro(forecast.low.balance)}
+            Projected cash shortage · {fullDate(forecast.breach)} · Low {euro(forecast.low.balance)}
           </span>
         </div>
       )}
 
-      {/* Modular Bento KPI Row */}
       <dl className="bento-kpis mobile-metrics">
         <div className={`kpi-tile hero${forecast?.breach ? " breach" : ""}`}>
           <div className="kpi-top">
@@ -100,15 +110,18 @@ export function Payments() {
               <div className="kpi-foot" style={{ marginTop: 6 }}>
                 {forecast?.next ? (
                   <span>
-                    Next payday {forecast.next.date.slice(5)} ·{" "}
+                    Next payday {shortDate(forecast.next.date)} ·{" "}
                     <span className="amber-text">{euro(forecast.next.body.amount)}</span>
                   </span>
                 ) : forecast ? (
                   <span>Lowest before payday: {euro(forecast.nextLow.balance)}</span>
                 ) : (
-                  <Link className="text-link" to="/flux/planning" search={{ month }}>
-                    Complete the cash plan
-                  </Link>
+                  <div className="setup-inline">
+                    <span className="quiet">{requirements.missing.join(" · ")}</span>
+                    <Link className="text-link" to="/flux/planning" search={{ month }}>
+                      Complete cash plan
+                    </Link>
+                  </div>
                 )}
               </div>
             </div>
@@ -118,44 +131,14 @@ export function Payments() {
 
         <div className="kpi-tile">
           <div className="kpi-top">
-            <dt>Flexible money left</dt>
-            {monthPlan.flexible.overrun > 0 && <span className="pill danger">Over</span>}
+            <dt>Other spending</dt>
           </div>
-          <div className="gauge-row">
-            <div>
-              <dd className={monthPlan.flexible.left < 0 ? "danger" : ""}>
-                {euro(monthPlan.flexible.left)}
-              </dd>
-              <div className="kpi-foot" style={{ marginTop: 4 }}>
-                <span className="amber-text">{euro(monthPlan.daily)}</span> / day
-              </div>
-            </div>
-            {flexPlan > 0 && (
-              <svg className="radial-gauge" viewBox="0 0 44 44" aria-hidden="true">
-                <circle cx="22" cy="22" r="17" fill="none" stroke="#242834" strokeWidth="4.5" />
-                <circle
-                  cx="22"
-                  cy="22"
-                  r="17"
-                  fill="none"
-                  stroke={monthPlan.flexible.overrun > 0 ? "#fb7185" : "#fbbf24"}
-                  strokeWidth="4.5"
-                  strokeDasharray={`${ringDash} ${ringCircumference}`}
-                  strokeLinecap="round"
-                  transform="rotate(-90 22 22)"
-                />
-                <text
-                  x="22"
-                  y="25.5"
-                  textAnchor="middle"
-                  fill="#f4f5f7"
-                  fontSize="9.5"
-                  fontWeight="700"
-                >
-                  {flexPct}%
-                </text>
-              </svg>
-            )}
+          <dd>{euro(monthPlan.flexible.spent)}</dd>
+          <div className="kpi-foot">
+            <span>
+              {monthSpending.length} {monthSpending.length === 1 ? "entry" : "entries"} in{" "}
+              {monthName(month, true)}
+            </span>
           </div>
         </div>
 
@@ -163,9 +146,11 @@ export function Payments() {
           <div className="kpi-top">
             <dt>{next ? "Next bill" : "Month bills"}</dt>
             {next ? (
-              <span className="pill amber">{next.due.slice(5)}</span>
-            ) : (
+              <span className="pill amber">{shortDate(next.due)}</span>
+            ) : rows.length > 0 ? (
               <span className="pill ok">Caught up</span>
+            ) : (
+              <span className="pill">No bills</span>
             )}
           </div>
           {next ? (
@@ -187,7 +172,7 @@ export function Payments() {
               </div>
               {nextVersion && (
                 <small className="quiet" style={{ marginTop: 0 }}>
-                  Revision {nextVersion.effective} ·{" "}
+                  Revision {fullDate(nextVersion.effective)} ·{" "}
                   {nextVersion.archived
                     ? "archived"
                     : nextVersion.paused
@@ -355,9 +340,53 @@ export function Payments() {
             )}
           </div>
 
+          {monthSpending.length > 0 && (
+            <section className="panel">
+              <div className="panel-head">
+                <h2>Recorded spending</h2>
+                <span className="pill">{monthSpending.length}</span>
+              </div>
+              <div className="row-list">
+                {monthSpending.map(({ key, body }) => {
+                  const cat = categoryOf(data, body.category).label;
+                  const credit = body.type === "refund" || body.type === "reimbursement";
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      className="entry"
+                      onClick={() => setForm({ kind: "spending", key })}
+                    >
+                      <span className={`entry-icon${credit ? " paid" : ""}`} aria-hidden="true">
+                        {(cat.trim()[0] || "€").toUpperCase()}
+                      </span>
+                      <span className="entry-body">
+                        <span className="entry-title">{body.label}</span>
+                        <span className="entry-meta">
+                          <time dateTime={body.date}>{shortDate(body.date)}</time>
+                          <span>{cat}</span>
+                          {body.type !== "purchase" && (
+                            <span className={`pill${credit ? " ok" : ""}`}>
+                              {spendingTypeLabel(body.type)}
+                            </span>
+                          )}
+                        </span>
+                      </span>
+                      <b className={credit ? "ok-text" : undefined}>
+                        {credit ? `+${euro(body.amount)}` : euro(body.amount)}
+                      </b>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
           {forecast && (
             <details className="panel">
-              <summary>Projected movements through {forecast.next?.date ?? endOf(month)}</summary>
+              <summary>
+                Projected movements through {fullDate(forecast.next?.date ?? endOf(month))}
+              </summary>
               <dl className="metrics" style={{ marginTop: 6 }}>
                 {forecast.points
                   .filter(
@@ -368,7 +397,7 @@ export function Payments() {
                   .map((row) => (
                     <div key={row.id ?? `${row.date}:${row.label}:${row.balance}`}>
                       <dt>
-                        {row.date} · {row.label}
+                        {shortDate(row.date)} · {row.label}
                         {row.gross !== undefined ? ` · gross ${euro(-row.gross)}` : ""}
                       </dt>
                       <dd>{euro(row.amount)}</dd>
@@ -383,7 +412,7 @@ export function Payments() {
           <section className="panel">
             <div className="panel-head">
               <h2>Month at a glance</h2>
-              <span className="pill">{month}</span>
+              <span className="pill">{monthName(month, true)}</span>
             </div>
             <dl className="mini-grid">
               <div className="mini-stat">
@@ -436,18 +465,12 @@ export function Payments() {
                     </dd>
                   </div>
                 )}
-                {monthPlan.flexible.overrun > 0 && (
+                {monthPlan.flexible.spent !== 0 && (
                   <div>
-                    <dt>Flexible overruns</dt>
-                    <dd className="danger">{euro(monthPlan.flexible.overrun)}</dd>
+                    <dt>Recorded spending, net</dt>
+                    <dd>{euro(monthPlan.flexible.spent)}</dd>
                   </div>
                 )}
-                <div>
-                  <dt>Daily / weekly flexible allowance</dt>
-                  <dd>
-                    {euro(monthPlan.daily)} / {euro(monthPlan.weekly)}
-                  </dd>
-                </div>
                 {goals.goals.length > 0 && (
                   <>
                     <div>
@@ -477,8 +500,8 @@ export function Payments() {
               </dl>
               <p className="quiet" style={{ marginTop: 8 }}>
                 {euro(monthPlan.income)} regular confirmed income less {euro(monthPlan.ordinary)}{" "}
-                ordinary bills, {euro(monthPlan.flex)} flexible spending and overruns,{" "}
-                {euro(monthPlan.oneOffs)} one-offs and {euro(monthPlan.funding)} bill funding.
+                ordinary bills, {euro(monthPlan.flex)} recorded spending, {euro(monthPlan.oneOffs)}{" "}
+                one-offs and {euro(monthPlan.funding)} bill funding.
               </p>
             </details>
           </section>
@@ -489,6 +512,7 @@ export function Payments() {
               <button
                 className="outline"
                 type="button"
+                disabled={readOnly}
                 onClick={() => setForm({ kind: "receipt" })}
               >
                 Record income
@@ -521,7 +545,7 @@ export function Payments() {
                     <span className="entry-body">
                       <span className="entry-title">{body.label}</span>
                       <span className="entry-meta">
-                        <time dateTime={date}>{date}</time>
+                        <time dateTime={date}>{fullDate(date)}</time>
                         <span className={`pill ${body.confirmed ? "ok" : "amber"}`}>
                           {body.confirmed ? "Confirmed" : "Unconfirmed"}
                         </span>
@@ -531,12 +555,43 @@ export function Payments() {
                   </button>
                 ))}
               </div>
+            ) : !hasIncomeSources && monthReceipts.length === 0 ? (
+              <div className="setup-inline">
+                <p className="quiet">No expected income set up yet.</p>
+                <Link className="text-link" to="/flux/planning" search={{ month }}>
+                  Add income in Planning
+                </Link>
+              </div>
             ) : (
               <p className="quiet">All expected income for this month has been recorded.</p>
             )}
+            {monthReceipts.length > 0 && (
+              <details style={{ marginTop: 8 }}>
+                <summary>
+                  Recorded received ({monthReceipts.length} ·{" "}
+                  {euro(total(monthReceipts, (r) => r.body.amount))})
+                </summary>
+                <div className="row-list" style={{ marginTop: 4 }}>
+                  {monthReceipts.map(({ key, body }) => (
+                    <button
+                      key={key}
+                      type="button"
+                      className="entry"
+                      onClick={() => setForm({ kind: "receipt", key })}
+                    >
+                      <span className="entry-body">
+                        <span className="entry-title">{body.label}</span>
+                        <small>{fullDate(body.date)}</small>
+                      </span>
+                      <b className="ok-text">+{euro(body.amount)}</b>
+                    </button>
+                  ))}
+                </div>
+              </details>
+            )}
           </section>
 
-          <Forecast forecast={forecast} />
+          {forecast && <Forecast forecast={forecast} requirements={requirements} />}
         </aside>
       </div>
       {form && <BudgetForm request={form} close={() => setForm(null)} />}

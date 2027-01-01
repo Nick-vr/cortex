@@ -1,5 +1,5 @@
-import { AlertCircle, Check, CircleDollarSign } from "lucide-react";
-import { euro } from "../lib/expenses";
+import { AlertCircle, Check, Euro } from "lucide-react";
+import { euro, shortDate } from "../lib/expenses";
 import { type Bill, categoryOf } from "../lib/ledger";
 import { useLedger } from "../pages/Layout";
 
@@ -29,14 +29,12 @@ export function BillRow({ bill }: { bill: Bill }) {
           className={`entry-icon${paid ? " paid" : overdue ? " overdue" : ""}`}
           aria-hidden="true"
         >
-          {paid ? <Check size={16} /> : overdue ? <AlertCircle size={16} /> : initial}
+          {overdue ? <AlertCircle size={16} /> : initial}
         </span>
         <span className="entry-body">
           <span className="entry-title">{bill.terms.name}</span>
           <span className="entry-meta">
-            <time dateTime={bill.due}>
-              {bill.due.slice(8)}/{bill.due.slice(5, 7)}
-            </time>
+            <time dateTime={bill.due}>{shortDate(bill.due)}</time>
             <span>{category}</span>
             <span className={pillTone(bill.status)}>{statusLabel}</span>
             {bill.terms.automatic && !bill.autoPaid && !paid && <span className="pill">Auto</span>}
@@ -57,7 +55,7 @@ export function BillRow({ bill }: { bill: Bill }) {
         aria-label={`Payment · ${bill.terms.name} · ${bill.due}`}
         onClick={() => pay(bill)}
       >
-        {paid ? <Check size={18} /> : <CircleDollarSign size={18} />}
+        {paid ? <Check size={18} /> : <Euro size={17} />}
       </button>
     </div>
   );
