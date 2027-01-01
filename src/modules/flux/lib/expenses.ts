@@ -1,6 +1,6 @@
 import { z } from "zod";
 export const cycles = ["Once", "Weekly", "Monthly", "Quarterly", "Yearly"] as const;
-const date = z.iso.date().refine((d) => d >= "1900-01-01");
+export const date = z.iso.date().refine((d) => d >= "1900-01-01");
 export const terms = z
   .object({
     name: z.string().trim().min(1).max(100),
@@ -13,6 +13,14 @@ export const terms = z
     notes: z.string().max(1000),
     effective: date,
     archived: z.boolean(),
+    paused: z.boolean().optional(),
+    interval: z.int().min(1).max(120).optional(),
+    automatic: z.boolean().optional(),
+    essential: z.boolean().optional(),
+    estimated: z.boolean().optional(),
+    cardSettlement: z.boolean().optional(),
+    // A replacement may start before its cut in the old series.
+    moved: z.boolean().optional(),
   })
   .refine((t) => t.payment >= t.start && (!t.end || t.payment <= t.end), {
     message: "First payment must be within the start and end dates.",
@@ -31,14 +39,17 @@ export interface Payment extends Terms {
 }
 const formatter = new Intl.NumberFormat("nl-BE", { style: "currency", currency: "EUR" });
 export const euro = (cents: number) => formatter.format(cents / 100);
-export function cents(value: string) {
-  const [whole, fraction = ""] = value.trim().replace(",", ".").split(".");
-  return /^\d{1,9}([,.]\d{1,2})?$/.test(value.trim())
-    ? Number(whole) * 100 + Number(fraction.padEnd(2, "0"))
-    : 0;
+export function parseCents(value: string): number | undefined {
+  const clean = value.trim().replace(/[  ]/g, " ");
+  const belgian = /^(?:\d{1,3}(?:\.\d{3})+|\d{1,3}(?: \d{3})+)(?:,\d{1,2})?$/;
+  const normalized = belgian.test(clean) ? clean.replace(/[. ]/g, "") : clean;
+  if (!/^\d{1,9}(?:[,.]\d{1,2})?$/.test(normalized)) return undefined;
+  const [whole, fraction = ""] = normalized.replace(",", ".").split(".");
+  return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
 }
-export function today() {
-  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Brussels" }).format(new Date());
+export const cents = (value: string) => parseCents(value) ?? 0;
+export function today(now = new Date()) {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Brussels" }).format(now);
 }
 export const monthName = (month: string, short = false) =>
   new Date(`${month}-01T12:00Z`).toLocaleString("en-GB", {

@@ -1,5 +1,5 @@
-import { Canvas, useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { useEffect, useMemo, useRef } from "react";
 import { type Mesh, Shape } from "three";
 export interface Segment {
   name: string;
@@ -52,7 +52,15 @@ function Slice({
     </mesh>
   );
 }
-export default function Donut({ parts, ...props }: Props) {
+function ContextLoss({ onLost }: { onLost: () => void }) {
+  const canvas = useThree((state) => state.gl.domElement);
+  useEffect(() => {
+    canvas.addEventListener("webglcontextlost", onLost);
+    return () => canvas.removeEventListener("webglcontextlost", onLost);
+  }, [canvas, onLost]);
+  return null;
+}
+export default function Donut({ parts, onLost, ...props }: Props & { onLost: () => void }) {
   const total = parts.reduce((s, p) => s + p.amount, 0);
   let cursor = Math.PI / 2;
   return (
@@ -62,6 +70,7 @@ export default function Donut({ parts, ...props }: Props) {
       dpr={[1, 1.6]}
       frameloop="demand"
     >
+      <ContextLoss onLost={onLost} />
       <ambientLight intensity={1.2} />
       <directionalLight position={[3, 5, 4]} intensity={2.2} />
       <group rotation={[-0.56, 0, 0]}>

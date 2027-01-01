@@ -1,6 +1,6 @@
 # CORTEX
 
-A personal installable SPA. The illustrated launcher opens FRAME for films and TV or FLUX for expenses. Settings holds a single PocketBase account.
+A personal installable SPA. The illustrated launcher opens FRAME for films and TV or FLUX for expenses and planning. Settings holds a single PocketBase account.
 
 ## Local frontend
 
@@ -18,6 +18,7 @@ Open http://127.0.0.1:5173 (Vite does not auto-open a browser). Only the Vite fr
 ```sh
 pnpm architecture
 pnpm lint
+pnpm typecheck
 pnpm test
 pnpm build
 pnpm exec playwright install chromium
@@ -26,4 +27,4 @@ pnpm e2e
 
 The build produces one dist directory. Browser tests use a fresh local preview of that build and intercept API requests with in-memory fixtures. Screenshots go to test-results. CI has no deployment step.
 
-See [Architecture](docs/ARCHITECTURE.md), [Adding a module](docs/ADDING_A_MODULE.md), [Design](docs/DESIGN_SYSTEM.md), [Deployment](docs/DEPLOYMENT.md), [Backup and restore](docs/BACKUP_RESTORE.md), and [WatchDeck transition](docs/WATCHDECK_MIGRATION.md).
+See [Architecture](docs/ARCHITECTURE.md), [FLUX ledger and planning](docs/FLUX.md), [Adding a module](docs/ADDING_A_MODULE.md), [Design](docs/DESIGN_SYSTEM.md), [Deployment](docs/DEPLOYMENT.md), [Backup and restore](docs/BACKUP_RESTORE.md), and [WatchDeck transition](docs/WATCHDECK_MIGRATION.md).

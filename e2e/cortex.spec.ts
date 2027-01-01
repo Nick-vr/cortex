@@ -1,11 +1,17 @@
 import { expect, type Page, test } from "@playwright/test";
 
 const errors: string[] = [];
+const expectedErrors = new Set<number>();
 test.beforeEach(async ({ page, context }) => {
   errors.length = 0;
+  expectedErrors.clear();
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => {
-    if (m.type() === "error") errors.push(m.text());
+    if (
+      m.type() === "error" &&
+      ![...expectedErrors].some((code) => m.text().includes(`status of ${code}`))
+    )
+      errors.push(m.text());
   });
   await context.route("**/*", (route) => {
     const url = new URL(route.request().url());
@@ -110,8 +116,17 @@ test("launcher without WebGL, browser back, settings and signed-out deep links",
   await page.goto("/frame/show/456?season=2");
   await expect(page.getByLabel("Email")).toBeVisible();
 });
-async function signIn(page: Page, path: string) {
-  const expenses = new Map<string, Record<string, unknown>>();
+type Entry = { key: string; revision: number; body: Record<string, unknown> | null };
+function fluxFixture(legacy: Record<string, unknown>[] = []) {
+  return {
+    legacy,
+    entries: new Map<string, Entry>(),
+    operations: new Map<string, Entry[]>(),
+    reject: 0,
+  };
+}
+async function signIn(page: Page, path: string, flux = fluxFixture()) {
+  const { entries: expenses } = flux;
   const watches = new Map<string, Record<string, unknown>>();
   const episodes = new Map<string, Record<string, unknown>>();
   const writes: string[] = [];
@@ -176,13 +191,44 @@ async function signIn(page: Page, path: string) {
           providers: { country: "BE", flatrate: [{ id: 1, name: "Provider" }] },
         },
       });
-    const rows = p.includes("flux_expenses")
-      ? expenses
-      : p.includes("movie_watches")
-        ? watches
-        : p.includes("episode_watches")
-          ? episodes
-          : new Map();
+    if (
+      p === "/api/collections/flux_entries/records" ||
+      p === "/api/collections/flux_expenses/records"
+    ) {
+      const items = p.includes("flux_entries") ? [...expenses.values()] : flux.legacy;
+      return route.fulfill({
+        json: { items, page: 1, perPage: 500, totalItems: items.length, totalPages: 1 },
+      });
+    }
+    if (p.startsWith("/api/flux/operations")) {
+      if (req.method() === "GET")
+        return route.fulfill({
+          json: { entries: flux.operations.get(p.split("/").at(-1) ?? "") ?? null },
+        });
+      const { id, changes } = req.postDataJSON() as { id: string; changes: Entry[] };
+      writes.push(p);
+      if (flux.reject)
+        return route.fulfill({
+          status: flux.reject,
+          json: { message: "Fixture rejected the bill amount." },
+        });
+      const accepted = flux.operations.get(id);
+      if (accepted) return route.fulfill({ json: { entries: accepted } });
+      if (changes.some((change) => (expenses.get(change.key)?.revision ?? 0) !== change.revision))
+        return route.fulfill({
+          status: 409,
+          json: { message: "Another device changed this record." },
+        });
+      const entries = changes.map((edit) => ({ ...edit, revision: edit.revision + 1 }));
+      for (const entry of entries) expenses.set(entry.key, entry);
+      flux.operations.set(id, entries);
+      return route.fulfill({ json: { entries } });
+    }
+    const rows = p.includes("movie_watches")
+      ? watches
+      : p.includes("episode_watches")
+        ? episodes
+        : new Map();
     if (req.method() !== "GET") {
       const id = p.split("/").at(-1) ?? "";
       writes.push(p);
@@ -208,55 +254,108 @@ async function signIn(page: Page, path: string) {
   await page.getByLabel("Password").fill("browser-fixture");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByLabel("Email")).toHaveCount(0);
-  return { expenses, watches, writes, episodes };
+  return { expenses, watches, writes, episodes, flux };
 }
 async function add(page: Page) {
   await page.getByRole("button", { name: "Add expense" }).first().click();
   await page.getByLabel("Name", { exact: true }).fill("Rail pass");
   await page.getByLabel("Amount (€)").fill("79,99");
   await page.getByLabel("Category", { exact: true }).fill("Transport");
-  await page.getByText("Save expense").click();
-  await expect(page.getByText("Rail pass")).toBeVisible();
+  await page.getByRole("button", { name: "Preview changes" }).click();
+  await expect(page.getByText("Payment preview", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Save bill", exact: true }).click();
+  await expect(
+    page.locator(".payment-line .entry").filter({ hasText: "Rail pass" }).first(),
+  ).toBeVisible();
 }
-test("monthly edits, analytics, archive and deletion confirmation", async ({ page }) => {
+function billFixture(
+  name: string,
+  amount: number,
+  anchor: string,
+  category = "Transport",
+  recurrence = "Monthly",
+  paidDates: string[] = [],
+) {
+  return {
+    id: name.toLowerCase().replace(/[^a-z0-9]/g, "-"),
+    paidDates,
+    versions: [
+      {
+        name,
+        amount,
+        category,
+        recurrence,
+        start: anchor,
+        payment: anchor,
+        effective: anchor,
+        end: "",
+        notes: "",
+        archived: false,
+      },
+    ],
+  };
+}
+test("monthly edits, payment history, chart fallback, archive and deletion confirmation", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-03-16T13:00:00+01:00"));
   const { expenses } = await signIn(page, "/flux?month=2026-03");
   await add(page);
   await expect.poll(() => expenses.size).toBe(1);
-  const payment = page.getByRole("button", { name: /^Paid · Rail pass/ });
+  const payment = page.getByRole("button", { name: /^Payment · Rail pass/ }).last();
   await payment.click();
-  await expect.poll(() => [...expenses.values()][0].paidDates).toEqual(["2026-03-01"]);
+  await page.getByRole("button", { name: "Record movement" }).click();
+  await expect
+    .poll(() => [...expenses.values()].find((e) => e.body?.kind === "settlement")?.body?.closed)
+    .toBe(true);
   await page.reload();
-  await expect(payment).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".payment-line").filter({ hasText: "Rail pass" }).last()).toContainText(
+    "Paid",
+  );
   await page.screenshot({ path: "test-results/flux-paid.png", animations: "disabled" });
   await page.getByLabel("Next month").click();
-  await page.getByText("Rail pass").click();
-  await page.getByLabel("Amount (€)").fill("85,25");
-  await page.getByText("Save expense").click();
-  await expect(page.locator("h1")).toContainText("85,25");
+  await page.locator(".payment-line .entry").filter({ hasText: "Rail pass" }).last().click();
+  await page.getByLabel("Amount (€)", { exact: true }).fill("85,25");
+  await page.getByRole("button", { name: "Preview changes" }).click();
+  await expect(page.getByText(/After ·/)).toContainText("255,75");
+  await page.getByRole("button", { name: "Save bill", exact: true }).click();
+  await expect(page.locator(".payment-line").filter({ hasText: "Rail pass" }).last()).toContainText(
+    "85,25",
+  );
   await page.getByLabel("Previous month").click();
-  await expect(page.locator("h1")).toContainText("79,99");
-  await page.getByText("Insights").click();
+  await expect(page.locator(".payment-line").filter({ hasText: "Rail pass" }).last()).toContainText(
+    "79,99",
+  );
+  await page.getByRole("link", { name: "Insights" }).click();
   await expect(page.locator("canvas")).toBeVisible();
-  await page.getByRole("button", { name: /Transport/ }).click();
-  await expect(page.getByText(/Rail pass/)).toBeVisible();
+  await page.getByRole("button", { name: /^Transport/ }).click();
+  await expect(page.getByText(/contributing entries/)).toBeVisible();
   await page.screenshot({
     path: "test-results/insights.png",
     animations: "disabled",
     fullPage: true,
   });
-  await page.getByRole("link", { name: "Schedules" }).click();
+  await page
+    .locator("canvas")
+    .evaluate((canvas) => canvas.dispatchEvent(new Event("webglcontextlost")));
+  await expect(page.locator("canvas")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Transport/ })).toBeVisible();
+  await page.getByRole("link", { name: "Expenses" }).click();
   await page.getByLabel("Next month").click();
-  await page.getByText("Rail pass").click();
+  await page.locator(".payment-line .entry").filter({ hasText: "Rail pass" }).click();
   page.once("dialog", (d) => d.accept());
-  await page.getByText("Archive", { exact: true }).click();
-  await expect(page.getByText(/Archived/)).toBeVisible();
-  await page.getByText("Rail pass").click();
+  await page.getByRole("button", { name: "Archive", exact: true }).click();
+  await expect(page.getByText(/Archived|ends/)).toBeVisible();
+  await page.locator(".payment-line .entry").filter({ hasText: "Rail pass" }).click();
   page.once("dialog", (d) => d.dismiss());
-  await page.getByText("Delete").click();
-  expect(expenses.size).toBe(1);
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
   page.once("dialog", (d) => d.accept());
-  await page.getByText("Delete").click();
-  await expect.poll(() => expenses.size).toBe(0);
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect
+    .poll(() => [...expenses.values()].find((e) => e.body?.kind === "schedule")?.body?.hidden)
+    .toBe(true);
+  expect(expenses.size).toBe(2);
 });
 test("installable shell, offline restart, both modules replay from launcher", async ({
   page,
@@ -275,7 +374,7 @@ test("installable shell, offline restart, both modules replay from launcher", as
   expect(manifest.display).toBe("standalone");
   expect(manifest.icons.map((i: { sizes: string }) => i.sizes)).toEqual(["192x192", "512x512"]);
   await page.goto("/flux");
-  await expect(page.getByText("Scheduled this month")).toBeVisible();
+  await expect(page.getByText("Full scheduled bill total")).toBeVisible();
   await context.setOffline(true);
   await expect(page.getByRole("status")).toContainText("Offline");
   await add(page);
@@ -308,7 +407,9 @@ test("mobile FRAME and FLUX layouts", async ({ page }) => {
   await expect(page.getByText("Streaming in BE")).toBeVisible();
   for (const path of ["/frame/movie/999", "/flux"]) {
     await page.goto(path);
-    await expect(page.locator("main, .screen-detail").first()).toBeVisible();
+    if (path === "/flux")
+      await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+    else await expect(page.locator(".screen-detail").first()).toBeVisible();
     for (const [width, height] of [
       [360, 800],
       [390, 844],
@@ -343,7 +444,7 @@ test("FRAME tracks a season deep link and preserves episode progress on refresh"
 });
 test("browser connectivity alone cannot release queued changes", async ({ page }) => {
   const { expenses } = await signIn(page, "/flux");
-  await expect(page.getByText("Scheduled this month")).toBeVisible();
+  await expect(page.getByText("Full scheduled bill total")).toBeVisible();
   await page.route("**/api/cortex/ping", (route) => route.fulfill({ json: { ok: false } }));
   await page.reload();
   await expect(page.getByRole("status")).toContainText("Offline");
@@ -378,4 +479,394 @@ test("plain Vite startup and disconnected navigation make no API calls", async (
   }
   expect(context.pages().length).toBe(1);
   expect(external).toEqual([]);
+});
+
+test("long ledgers, filters and Android-style back at five viewport sizes", async ({ page }) => {
+  await page.addInitScript(() => {
+    let shifts = 0;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as (PerformanceEntry & {
+        value: number;
+        hadRecentInput: boolean;
+      })[]) {
+        if (!entry.hadRecentInput) shifts += entry.value;
+      }
+    }).observe({ type: "layout-shift", buffered: true });
+    Object.defineProperty(window, "fluxLayoutShift", { get: () => shifts });
+  });
+  await page.clock.setFixedTime(new Date("2026-03-16T13:00:00+01:00"));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const records = [
+    billFixture("Housing", 98000, "2026-01-03", "Home", "Monthly", [
+      "2026-01-03",
+      "2026-02-03",
+      "2026-03-03",
+    ]),
+    billFixture("Rail pass", 7999, "2026-01-15"),
+    billFixture("Insurance", 73500, "2026-03-20", "Car", "Yearly"),
+    ...Array.from({ length: 34 }, (_, i) =>
+      billFixture(
+        `Subscription ${i + 1}`,
+        699 + i * 100,
+        `2026-03-${String((i % 28) + 1).padStart(2, "0")}`,
+        "Subscriptions",
+      ),
+    ),
+  ];
+  await signIn(page, "/flux?month=2026-03", fluxFixture(records));
+  await expect(page.getByText(/earlier overdue/)).toBeVisible();
+  expect(await page.evaluate(() => Number(Reflect.get(window, "fluxLayoutShift")))).toBeLessThan(
+    0.25,
+  );
+  expect(
+    await page.evaluate(() =>
+      performance.getEntriesByType("resource").some((entry) => entry.name.includes("/Donut-")),
+    ),
+  ).toBe(false);
+  await page.getByLabel("Payment filters").click();
+  await page.getByLabel("Payment category").selectOption({ label: "Transport" });
+  await expect(page.getByText("Filtered subtotal", { exact: false })).toContainText("79,99");
+  await page.getByLabel("Payment filters").click();
+  await expect(page.getByRole("button", { name: "Transport ×" })).toBeVisible();
+  await page.getByLabel("Search payments").fill("no such bill");
+  await page.getByRole("button", { name: "Reset filters" }).click();
+  await expect(page.getByText("Full scheduled bill total")).toBeVisible();
+  for (const [width, height] of [
+    [360, 800],
+    [390, 844],
+    [412, 915],
+    [768, 1024],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await noOverflow(page);
+    for (const label of ["Record spending", "Previous month", "Next month", "Add expense"]) {
+      const box = await page.getByRole("button", { name: label, exact: true }).boundingBox();
+      expect(box?.width).toBeGreaterThanOrEqual(44);
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+    }
+    await page.screenshot({
+      path: `test-results/flux-ledger-${width}.png`,
+      animations: "disabled",
+    });
+  }
+  await page.getByRole("link", { name: "Expenses" }).click();
+  await expect(page).toHaveURL(/month=2026-03/);
+  await expect(page.getByText(/Next renewal 2026-03-20/)).toBeVisible();
+  await page.screenshot({ path: "test-results/flux-expenses-1440.png", animations: "disabled" });
+  await page.locator(".payment-line .entry").filter({ hasText: "Rail pass" }).click();
+  page.once("dialog", (d) => d.dismiss());
+  await page.getByLabel("Amount (€)", { exact: true }).fill("1.234,56");
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  page.once("dialog", (d) => d.accept());
+  await page.evaluate(() => history.back());
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page).toHaveURL(/flux\/schedules/);
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+});
+
+test("rejected and conflicting bill drafts are retained independently after reload", async ({
+  page,
+}) => {
+  expectedErrors.add(400);
+  expectedErrors.add(409);
+  await page.clock.setFixedTime(new Date("2026-03-16T13:00:00+01:00"));
+  const state = fluxFixture([billFixture("Rail pass", 7999, "2026-03-15")]);
+  await signIn(page, "/flux/schedules?month=2026-03", state);
+  const edit = async (value: string) => {
+    await page.locator(".payment-line .entry").filter({ hasText: "Rail pass" }).last().click();
+    await page.getByLabel("Amount (€)", { exact: true }).fill(value);
+    await page.getByRole("button", { name: "Preview changes" }).click();
+  };
+  state.reject = 400;
+  await edit("109,00");
+  await page.getByRole("button", { name: "Save bill", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Changes to review" })).toBeVisible();
+  await page.reload();
+  const review = page.getByRole("region", { name: "Saved drafts" });
+  await review.locator("summary").click();
+  await expect(review).toContainText("Fixture rejected the bill amount");
+  await expect(review).toContainText("109,00");
+  await expect(review).toContainText("79,99");
+  state.reject = 0;
+  await review.getByRole("button", { name: "Correct bill" }).click();
+  await expect(page.getByLabel("Amount (€)", { exact: true })).toHaveValue("109,00");
+  await page.getByLabel("Amount (€)", { exact: true }).fill("89,00");
+  await page.getByRole("button", { name: "Preview changes" }).click();
+  await page.getByRole("button", { name: "Save bill", exact: true }).click();
+  await expect(review).toHaveCount(0);
+  await edit("99,00");
+  const remote = state.entries.get("rail-pass");
+  if (!remote?.body) throw Error("Missing mock schedule");
+  const versions = remote.body.versions as { amount: number }[];
+  state.entries.set("rail-pass", {
+    ...remote,
+    revision: remote.revision + 1,
+    body: { ...remote.body, versions: versions.map((v) => ({ ...v, amount: 9200 })) },
+  });
+  await page.getByRole("button", { name: "Save bill", exact: true }).click();
+  await review.locator("summary").click();
+  await expect(review).toContainText("Another device changed this record");
+  await expect(review).toContainText("99,00");
+  await expect(review).toContainText("92,00");
+  await page.screenshot({ path: "test-results/flux-conflict.png", animations: "disabled" });
+});
+
+test("fresh setup, spending, reserve, goals and private restore", async ({ page, context }) => {
+  await page.clock.setFixedTime(new Date("2026-03-16T13:00:00+01:00"));
+  const state = fluxFixture([billFixture("Insurance", 73500, "2026-07-16", "Car", "Yearly")]);
+  await signIn(page, "/flux/planning?month=2026-03", state);
+  await page.getByRole("button", { name: "Set balance" }).click();
+  await page.getByLabel("Spendable balance (€)", { exact: true }).fill("2.340,00");
+  await page.getByLabel("Minimum cash to keep (€)").fill("400");
+  await page.getByLabel(/I entered all ongoing/).check();
+  await page.getByRole("button", { name: "Save balance" }).click();
+  await page.getByRole("button", { name: "Add income" }).click();
+  await page.getByLabel("Income name").fill("Net pay");
+  await page.getByLabel("Net amount (€)").fill("2530");
+  await page.getByLabel("First payday").fill("2026-03-27");
+  await page.getByRole("button", { name: "Save income" }).click();
+  await expect(page.getByRole("heading", { name: "12-month cash forecast" })).toBeVisible();
+  await page.getByRole("button", { name: "Add goal" }).click();
+  await page.getByLabel("Goal name").fill("Bike");
+  await page.getByLabel("Target (€)").fill("920");
+  await page.getByLabel("Deadline").fill("2026-09-10");
+  await page.getByRole("button", { name: "Save goal" }).click();
+  await expect(page.getByRole("progressbar", { name: "Bike progress" })).toBeVisible();
+  await page.getByRole("link", { name: "Expenses" }).click();
+  await page.getByRole("button", { name: "Add reserve" }).click();
+  await page
+    .getByRole("combobox", { name: "Bill", exact: true })
+    .selectOption({ label: "Insurance" });
+  await page.getByLabel("Already reserved (€)").fill("140");
+  await page.getByRole("button", { name: "Save reserve" }).click();
+  await page.getByRole("link", { name: "Overview" }).click();
+  await page.getByRole("button", { name: "Record spending" }).click();
+  await page.getByLabel("Description").fill("Market");
+  await page.getByLabel("Amount (€)", { exact: true }).fill("57,25");
+  await page.getByLabel("Category", { exact: true }).fill("Groceries");
+  await page.getByRole("button", { name: "Save spending" }).click();
+  await expect.poll(() => state.entries.size).toBe(5);
+  await page.getByRole("link", { name: "Planning" }).click();
+  await expect(page.getByRole("heading", { name: "Savings goals" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Flexible allowances" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "What-if simulator" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: /^Transfers in/ })).toHaveCount(0);
+  await page.screenshot({
+    path: "test-results/flux-planning.png",
+    animations: "disabled",
+    fullPage: true,
+  });
+  await page.getByRole("link", { name: "Insights" }).click();
+  const exporting = page.waitForEvent("download");
+  await page.getByRole("button", { name: "JSON", exact: true }).click();
+  const path = await (await exporting).path();
+  if (!path) throw Error("Missing test download");
+  await context.setOffline(true);
+  await expect(page.getByRole("status")).toContainText("Offline");
+  await page.getByText("Check a JSON restore offline").click();
+  await page.getByLabel("FLUX JSON file").setInputFiles(path);
+  await expect(page.getByText(/1 bills · 0 settlements · 1 goals/)).toBeVisible();
+  expect(state.entries.size).toBe(5);
+});
+
+test("restores a legacy paid-date queue from the launcher without overwriting newer terms", async ({
+  page,
+}) => {
+  const prior = billFixture("Rail pass", 7999, "2026-01-15", "Transport", "Monthly", [
+    "2026-02-15",
+  ]);
+  const remote = {
+    ...prior,
+    versions: [...prior.versions, { ...prior.versions[0], amount: 9000, effective: "2026-04-15" }],
+  };
+  const fixture = fluxFixture([remote]);
+  await page.clock.setFixedTime(new Date("2026-03-16T13:00:00+01:00"));
+  await signIn(page, "/flux?month=2026-03", fixture);
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  await page.evaluate(
+    async ({ prior }) => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const open = indexedDB.open("keyval-store");
+        open.onupgradeneeded = () => open.result.createObjectStore("keyval");
+        open.onsuccess = () => resolve(open.result);
+        open.onerror = () => reject(open.error);
+      });
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const transaction = db.transaction("keyval", "readwrite");
+          const change = {
+            id: prior.id,
+            value: { ...prior, paidDates: [...prior.paidDates, "2026-03-15"] },
+          };
+          transaction.objectStore("keyval").put(
+            {
+              mutations: [
+                {
+                  mutationKey: ["flux", "expenses"],
+                  scope: { id: "personal" },
+                  state: {
+                    context: { previous: [prior] },
+                    error: null,
+                    failureCount: 0,
+                    failureReason: null,
+                    isPaused: true,
+                    status: "pending",
+                    variables: change,
+                    submittedAt: Date.now(),
+                  },
+                },
+              ],
+              queries: [],
+            },
+            `cortex:${location.origin}:fixture:state`,
+          );
+          transaction.oncomplete = () => resolve();
+          transaction.onerror = () => reject(transaction.error);
+        });
+      } finally {
+        db.close();
+      }
+    },
+    { prior },
+  );
+  await page.goto("/");
+  await postersReady(page);
+  await expect.poll(() => fixture.entries.get("l:rail-pass:2026-03-15")?.body?.paid).toBe(true);
+  expect(fixture.legacy[0]).toEqual(remote);
+  await page.goto("/flux?month=2026-03");
+  await expect(page.locator(".payment-line").filter({ hasText: "Rail pass" }).last()).toContainText(
+    "Paid · legacy",
+  );
+});
+
+test("two isolated offline clients replay independent FLUX writes in either order", async ({
+  browser,
+}) => {
+  for (const paymentFirst of [true, false]) {
+    const fixture = fluxFixture([
+      billFixture("Rail pass", 7999, "2026-01-15", "Transport", "Monthly", ["2026-02-15"]),
+    ]);
+    const contexts = await Promise.all(
+      [0, 1].map(() =>
+        browser.newContext({
+          baseURL: "http://127.0.0.1:4179",
+          viewport: { width: 390, height: 844 },
+          locale: "en-GB",
+        }),
+      ),
+    );
+    try {
+      for (const context of contexts)
+        await context.route("**/*", (route) => {
+          const url = new URL(route.request().url());
+          return url.origin === "http://127.0.0.1:4179" && !url.pathname.startsWith("/api/")
+            ? route.continue()
+            : route.abort();
+        });
+      const [payer, editor] = await Promise.all(contexts.map((context) => context.newPage()));
+      for (const page of [payer, editor]) {
+        page.on("pageerror", (e) => errors.push(e.message));
+        await page.clock.setFixedTime(new Date("2026-03-16T13:00:00+01:00"));
+      }
+      await Promise.all([
+        signIn(payer, "/flux?month=2026-03", fixture),
+        signIn(editor, "/flux/schedules?month=2026-04", fixture),
+      ]);
+      await expect(
+        payer.getByRole("button", { name: "Payment · Rail pass · 2026-03-15" }),
+      ).toBeVisible();
+      await expect(
+        editor.locator(".payment-line .entry").filter({ hasText: "Rail pass" }),
+      ).toBeVisible();
+      await Promise.all(contexts.map((context) => context.setOffline(true)));
+      await payer.getByRole("button", { name: "Payment · Rail pass · 2026-03-15" }).click();
+      await payer.getByRole("button", { name: "Record movement" }).click();
+      await editor.locator(".payment-line .entry").filter({ hasText: "Rail pass" }).click();
+      await editor.getByLabel("Amount (€)", { exact: true }).fill("90");
+      await editor.getByRole("button", { name: "Preview changes" }).click();
+      await editor.getByRole("button", { name: "Save bill", exact: true }).click();
+      await expect(payer.getByRole("status")).toContainText("1 pending");
+      await expect(editor.getByRole("status")).toContainText("1 pending");
+      expect(fixture.entries.size).toBe(0);
+      for (const index of paymentFirst ? [0, 1] : [1, 0]) {
+        await contexts[index].setOffline(false);
+        await expect
+          .poll(() => fixture.entries.has(index === 0 ? "p:rail-pass:2" : "rail-pass"))
+          .toBe(true);
+      }
+      expect(fixture.operations.size).toBe(2);
+      expect(fixture.legacy[0].paidDates).toEqual(["2026-02-15"]);
+      expect(fixture.entries.get("rail-pass")?.body?.versions).toMatchObject([
+        {},
+        { amount: 9000, effective: "2026-04-15" },
+      ]);
+    } finally {
+      await Promise.all(contexts.map((context) => context.close()));
+    }
+  }
+});
+
+test("previews a mapped CSV batch and saves only confirmed non-duplicate bills", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-03-16T13:00:00+01:00"));
+  const state = fluxFixture([billFixture("Rail pass", 7999, "2026-01-15")]);
+  await signIn(page, "/flux/schedules?month=2026-03", state);
+  await page.getByRole("button", { name: "CSV", exact: true }).click();
+  await page.getByLabel("CSV file").setInputFiles({
+    name: "bills.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "bill;amount;category;recurrence;payment\nRail pass;79,99;Transport;Monthly;2026-03-15\nWater;83,19;Home;Quarterly;2026-03-22\nInsurance;1.234,56;Home;Yearly;2026-04-04",
+    ),
+  });
+  const modal = page.getByRole("dialog", { name: "Preview bills from CSV" });
+  await modal.getByRole("combobox", { name: "name", exact: true }).selectOption({ label: "bill" });
+  await modal.getByRole("button", { name: "Preview rows" }).click();
+  await expect(modal.getByText("2 ready · 1 duplicates · 0 invalid")).toBeVisible();
+  expect(state.entries.size).toBe(0);
+  page.once("dialog", (d) => d.accept());
+  await modal.getByRole("button", { name: "Confirm bills" }).click();
+  await expect.poll(() => state.entries.size).toBe(2);
+  expect(state.operations.size).toBe(1);
+});
+
+test("replays an accepted operation after its response is lost without duplicating a bill", async ({
+  page,
+}) => {
+  const state = fluxFixture();
+  const { writes } = await signIn(page, "/flux", state);
+  const observer = (message: import("@playwright/test").ConsoleMessage) => {
+    if (message.text().includes("net::ERR_FAILED")) {
+      const index = errors.indexOf(message.text());
+      if (index >= 0) errors.splice(index, 1);
+    }
+  };
+  page.on("console", observer);
+  await page.route(
+    "**/api/flux/operations",
+    async (route) => {
+      const { id, changes } = route.request().postDataJSON() as { id: string; changes: Entry[] };
+      const entries = changes.map((edit) => ({ ...edit, revision: edit.revision + 1 }));
+      for (const entry of entries) state.entries.set(entry.key, entry);
+      state.operations.set(id, entries);
+      await route.abort("failed");
+    },
+    { times: 1 },
+  );
+  await add(page);
+  await expect(page.getByRole("status")).toContainText("Offline · 1 pending");
+  expect(state.operations.size).toBe(1);
+  await page.goto("/");
+  await postersReady(page);
+  await expect.poll(() => writes.length).toBe(1);
+  expect(state.entries.size).toBe(1);
+  expect(state.operations.size).toBe(1);
+  await page.getByRole("link", { name: "FLUX", exact: true }).click();
+  await expect(
+    page.locator(".payment-line .entry").filter({ hasText: "Rail pass" }).last(),
+  ).toBeVisible();
 });

@@ -156,9 +156,12 @@ export function Account() {
           {error && <p role="alert">{error}</p>}
           <Button
             onClick={async () => {
-              await flush();
-              pb.authStore.clear();
-              location.reload();
+              try {
+                await flush();
+                pb.authStore.clear();
+              } catch {
+                window.dispatchEvent(new Event("cortex:storage"));
+              }
             }}
           >
             Sign out

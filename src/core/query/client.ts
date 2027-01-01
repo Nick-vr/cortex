@@ -1,6 +1,6 @@
 import { MutationCache, QueryClient } from "@tanstack/react-query";
 import { errorStatus, isClientError, reportNetworkFailure } from "../offline/reachability";
-import { pb } from "../pocketbase/client";
+import { ownsSession, pb } from "../pocketbase/client";
 export const queryClient = new QueryClient({
   mutationCache: new MutationCache({
     onMutate: () => {
@@ -21,7 +21,7 @@ export const queryClient = new QueryClient({
       gcTime: 60000,
       retry: (_, e) => {
         if (errorStatus(e) === 401) {
-          pb.authStore.clear();
+          if (ownsSession()) pb.authStore.clear();
           reportNetworkFailure();
           return true;
         }

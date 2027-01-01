@@ -1,5 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { reportNetworkFailure } from "@/core/offline/reachability";
 import { flush, restore } from "@/core/offline/restore";
 import { backendId, isConfigured, pb } from "@/core/pocketbase/client";
 import { queryClient } from "@/core/query/client";
@@ -8,6 +9,15 @@ import { Account } from "../settings/Account";
 export function Session({ children }: { children: ReactNode }) {
   const [ready, set] = useState(false);
   const [error, warn] = useState("");
+  const [locked, setLocked] = useState(false);
+  const restart = useCallback(async () => {
+    try {
+      await flush();
+      location.reload();
+    } catch {
+      warn("Storage unavailable. Keep this window open and retry saving.");
+    }
+  }, []);
   useEffect(() => {
     const id = pb.authStore.record?.id;
     if (!isConfigured() || !id) {
@@ -24,7 +34,11 @@ export function Session({ children }: { children: ReactNode }) {
     window.addEventListener("cortex:storage", failed);
     window.addEventListener("cortex:rejected", rejected);
     pb.authStore.onChange((_, user) => {
-      if (user?.id !== id || !isConfigured()) void flush().then(() => location.reload());
+      if (user?.id !== id || !isConfigured()) {
+        reportNetworkFailure();
+        setLocked(true);
+        void restart();
+      }
     });
     async function start() {
       await restore(String(id), async (key) => {
@@ -50,7 +64,16 @@ export function Session({ children }: { children: ReactNode }) {
     window.addEventListener("pageshow", (e) => {
       if (e.persisted) location.reload();
     });
-  }, []);
+  }, [restart]);
+  if (locked)
+    return (
+      <main className="center">
+        {error || "Session ended. Saving pending changes…"}
+        <button type="button" onClick={restart}>
+          Save and reopen
+        </button>
+      </main>
+    );
   if (!ready) return <main className="center">{error || "Opening…"}</main>;
   return (
     <QueryClientProvider client={queryClient}>

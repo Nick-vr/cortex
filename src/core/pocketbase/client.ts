@@ -16,7 +16,16 @@ export const pb = new PocketBase(
   new LocalAuthStore(`cortex:${backendId}:auth`),
 );
 pb.autoCancellation(false);
+let sessionAccount: string | undefined;
+export function bindSession(account: string) {
+  sessionAccount = account;
+}
+export function ownsSession() {
+  return !sessionAccount || pb.authStore.record?.id === sessionAccount;
+}
 pb.beforeSend = (url, options) => {
+  if (!ownsSession())
+    throw Object.assign(Error("The active CORTEX account changed."), { status: 401 });
   if (!connected) throw Error("No production origin configured");
   if (
     import.meta.env.DEV &&
@@ -59,7 +68,8 @@ export async function pingServer() {
     const response = await apiFetch<{ ok: boolean }>("/api/cortex/ping", { timeoutMs: 6000 });
     return response.ok === true;
   } catch (error) {
-    if ([401, 403].includes((error as { status: number }).status)) pb.authStore.clear();
+    if (ownsSession() && [401, 403].includes((error as { status: number }).status))
+      pb.authStore.clear();
     return false;
   }
 }

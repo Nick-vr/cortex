@@ -15,6 +15,7 @@ import { Route as FrameRouteRouteImport } from './routes/frame/route'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as FluxIndexRouteImport } from './routes/flux/index'
 import { Route as FluxInsightsRouteImport } from './routes/flux/insights'
+import { Route as FluxPlanningRouteImport } from './routes/flux/planning'
 import { Route as FluxSchedulesRouteImport } from './routes/flux/schedules'
 import { Route as FrameIndexRouteImport } from './routes/frame/index'
 import { Route as FrameCalendarRouteImport } from './routes/frame/calendar'
@@ -55,6 +56,11 @@ const FluxIndexRoute = FluxIndexRouteImport.update({
 const FluxInsightsRoute = FluxInsightsRouteImport.update({
   id: '/insights',
   path: '/insights',
+  getParentRoute: () => FluxRouteRoute,
+} as any)
+const FluxPlanningRoute = FluxPlanningRouteImport.update({
+  id: '/planning',
+  path: '/planning',
   getParentRoute: () => FluxRouteRoute,
 } as any)
 const FluxSchedulesRoute = FluxSchedulesRouteImport.update({
@@ -119,6 +125,7 @@ export interface FileRoutesByFullPath {
   '/frame': typeof FrameRouteRouteWithChildren
   '/settings': typeof SettingsRoute
   '/flux/insights': typeof FluxInsightsRoute
+  '/flux/planning': typeof FluxPlanningRoute
   '/flux/schedules': typeof FluxSchedulesRoute
   '/frame/calendar': typeof FrameCalendarRoute
   '/frame/discover': typeof FrameDiscoverRoute
@@ -136,6 +143,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/settings': typeof SettingsRoute
   '/flux/insights': typeof FluxInsightsRoute
+  '/flux/planning': typeof FluxPlanningRoute
   '/flux/schedules': typeof FluxSchedulesRoute
   '/frame/calendar': typeof FrameCalendarRoute
   '/frame/discover': typeof FrameDiscoverRoute
@@ -156,6 +164,7 @@ export interface FileRoutesById {
   '/frame': typeof FrameRouteRouteWithChildren
   '/settings': typeof SettingsRoute
   '/flux/insights': typeof FluxInsightsRoute
+  '/flux/planning': typeof FluxPlanningRoute
   '/flux/schedules': typeof FluxSchedulesRoute
   '/frame/calendar': typeof FrameCalendarRoute
   '/frame/discover': typeof FrameDiscoverRoute
@@ -177,6 +186,7 @@ export interface FileRouteTypes {
     | '/frame'
     | '/settings'
     | '/flux/insights'
+    | '/flux/planning'
     | '/flux/schedules'
     | '/frame/calendar'
     | '/frame/discover'
@@ -194,6 +204,7 @@ export interface FileRouteTypes {
     | '/'
     | '/settings'
     | '/flux/insights'
+    | '/flux/planning'
     | '/flux/schedules'
     | '/frame/calendar'
     | '/frame/discover'
@@ -213,6 +224,7 @@ export interface FileRouteTypes {
     | '/frame'
     | '/settings'
     | '/flux/insights'
+    | '/flux/planning'
     | '/flux/schedules'
     | '/frame/calendar'
     | '/frame/discover'
@@ -276,6 +288,13 @@ declare module '@tanstack/react-router' {
       path: '/insights'
       fullPath: '/flux/insights'
       preLoaderRoute: typeof FluxInsightsRouteImport
+      parentRoute: typeof FluxRouteRoute
+    }
+    '/flux/planning': {
+      id: '/flux/planning'
+      path: '/planning'
+      fullPath: '/flux/planning'
+      preLoaderRoute: typeof FluxPlanningRouteImport
       parentRoute: typeof FluxRouteRoute
     }
     '/flux/schedules': {
@@ -360,12 +379,14 @@ declare module '@tanstack/react-router' {
 
 interface FluxRouteRouteChildren {
   FluxInsightsRoute: typeof FluxInsightsRoute
+  FluxPlanningRoute: typeof FluxPlanningRoute
   FluxSchedulesRoute: typeof FluxSchedulesRoute
   FluxIndexRoute: typeof FluxIndexRoute
 }
 
 const FluxRouteRouteChildren: FluxRouteRouteChildren = {
   FluxInsightsRoute: FluxInsightsRoute,
+  FluxPlanningRoute: FluxPlanningRoute,
   FluxSchedulesRoute: FluxSchedulesRoute,
   FluxIndexRoute: FluxIndexRoute,
 }

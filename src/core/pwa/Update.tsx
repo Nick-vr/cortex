@@ -11,8 +11,12 @@ export function Update() {
       <button
         type="button"
         onClick={async () => {
-          await flush();
-          await updateServiceWorker(true);
+          try {
+            await flush();
+            await updateServiceWorker(true);
+          } catch {
+            window.dispatchEvent(new Event("cortex:storage"));
+          }
         }}
       >
         Restart
